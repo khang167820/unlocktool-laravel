@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Account;
 use App\Models\Price;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class AdminController extends Controller
 {
@@ -1025,9 +1027,99 @@ class AdminController extends Controller
     
     // ==================== SETTINGS ====================
     
+    private function ensureSettingsTable(): void
+    {
+        if (! Schema::hasTable('settings')) {
+            Schema::create('settings', function (Blueprint $table) {
+                $table->id();
+                $table->string('key')->unique();
+                $table->text('value')->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
     public function settings()
     {
-        return view('admin.settings.index');
+        try {
+            $this->ensureSettingsTable();
+            $settings = DB::table('settings')->get()->keyBy('key');
+        } catch (\Throwable $e) {
+            $settings = collect();
+        }
+
+        return view('admin.settings.index', compact('settings'));
+    }
+
+    public function saveSettings(Request $request)
+    {
+        $accounts = config('payment-banks.accounts', []);
+        $paymentBankEnabledKeys = collect(array_keys($accounts))
+            ->map(fn (string $code): string => 'payment_bank_' . strtolower($code) . '_enabled')
+            ->all();
+
+        if ($paymentBankEnabledKeys !== [] && collect($paymentBankEnabledKeys)->every(fn (string $key): bool => ! $request->boolean($key))) {
+            return back()->withInput()->with('error', 'Phải bật ít nhất một ngân hàng nhận tiền.');
+        }
+
+        try {
+            $this->ensureSettingsTable();
+            $now = now();
+
+            $enabledCodes = [];
+            foreach ($accounts as $code => $bank) {
+                $normalizedCode = strtoupper((string) $code);
+                $lower = strtolower((string) $code);
+                $enabledKey = "payment_bank_{$lower}_enabled";
+                $accountKey = "payment_bank_{$lower}_account";
+                $ownerKey = "payment_bank_{$lower}_owner";
+
+                $isEnabled = $request->boolean($enabledKey);
+                $accountNumber = trim((string) $request->input($accountKey, $bank['account'] ?? ''));
+                $ownerName = strtoupper(trim((string) $request->input($ownerKey, $bank['owner'] ?? '')));
+
+                if ($isEnabled && ($accountNumber === '' || $ownerName === '')) {
+                    return back()->withInput()->with('error', "Vui lòng nhập đầy đủ số tài khoản và chủ tài khoản cho {$normalizedCode}.");
+                }
+
+                if ($isEnabled) {
+                    $enabledCodes[] = $normalizedCode;
+                }
+
+                DB::table('settings')->updateOrInsert(
+                    ['key' => $enabledKey],
+                    ['value' => $isEnabled ? '1' : '0', 'updated_at' => $now]
+                );
+
+                if ($accountNumber !== '') {
+                    DB::table('settings')->updateOrInsert(
+                        ['key' => $accountKey],
+                        ['value' => $accountNumber, 'updated_at' => $now]
+                    );
+                }
+
+                if ($ownerName !== '') {
+                    DB::table('settings')->updateOrInsert(
+                        ['key' => $ownerKey],
+                        ['value' => $ownerName, 'updated_at' => $now]
+                    );
+                }
+            }
+
+            $requestedDefault = strtoupper(trim((string) $request->input('payment_bank_default', config('payment-banks.default', 'MBB'))));
+            if (! in_array($requestedDefault, $enabledCodes, true) && $enabledCodes !== []) {
+                $requestedDefault = $enabledCodes[0];
+            }
+
+            DB::table('settings')->updateOrInsert(
+                ['key' => 'payment_bank_default'],
+                ['value' => $requestedDefault, 'updated_at' => $now]
+            );
+
+            return back()->with('success', 'Đã lưu cài đặt ngân hàng thanh toán thành công!');
+        } catch (\Throwable $e) {
+            return back()->withInput()->with('error', 'Lỗi: ' . $e->getMessage());
+        }
     }
     
     public function activityLogs()

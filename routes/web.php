@@ -181,6 +181,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // Reports & System
     Route::get('/reports', [AdminController::class, 'revenueReports'])->name('admin.reports');
     Route::get('/settings', [AdminController::class, 'settings'])->name('admin.settings');
+    Route::post('/settings', [AdminController::class, 'saveSettings'])->name('admin.settings.save');
     Route::get('/logs', [AdminController::class, 'activityLogs'])->name('admin.logs');
     
     // Backup

@@ -191,6 +191,125 @@
 
 .co-back-link:hover { color: #6b7280; }
 
+/* Bank selector */
+.co-bank-section { margin-bottom: 14px; }
+.co-bank-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #475569;
+    font-size: 0.8rem;
+    margin-bottom: 7px;
+    font-weight: 700;
+}
+.co-bank-hint {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #64748b;
+}
+.co-bank-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+@media (max-width: 520px) {
+    .co-bank-grid {
+        grid-template-columns: 1fr;
+    }
+}
+.co-bank-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    border: 2px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    user-select: none;
+}
+.co-bank-option:hover {
+    border-color: #93c5fd;
+    background: #f0f9ff;
+}
+.co-bank-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.co-bank-option.is-selected,
+.co-bank-option:has(input:checked) {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.14);
+}
+.co-bank-logo {
+    width: 40px;
+    height: 22px;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 6px;
+    padding: 2px 4px;
+    border: 1px solid #e2e8f0;
+    flex-shrink: 0;
+}
+.co-bank-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+.co-bank-code {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.co-bank-name {
+    font-size: 0.7rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.co-bank-badge {
+    font-size: 0.6rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+}
+.co-bank-badge--slow {
+    background: #fef3c7;
+    color: #b45309;
+}
+.co-bank-single {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    font-size: 0.8rem;
+    color: #475569;
+}
+.co-bank-single-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
 /* Sidebar */
 .co-sidebar { display: flex; flex-direction: column; gap: 10px; }
 
@@ -299,11 +418,51 @@
             @endif
 
             <div class="co-actions">
-                @if($accountsAvailable)
+                @if($accountsAvailable && ($availableBanks ?? []) !== [])
+                @php
+                    $selectedBankCode = strtoupper((string) old('bank', $selectedBank['bank_code'] ?? ''));
+                @endphp
                 <form method="post" action="{{ route('checkout.create') }}" id="checkoutForm">
                     @csrf
                     <input type="hidden" name="price_id" value="{{ $price->id }}">
                     <input type="hidden" name="recaptcha_token" id="recaptcha_token">
+                    @if(count($availableBanks) > 1)
+                    <div class="co-bank-section" aria-label="Chọn ngân hàng nhận tiền">
+                        <div class="co-bank-label">
+                            <span>🏦 Ngân hàng nhận chuyển khoản</span>
+                            <span class="co-bank-hint">Chọn ngân hàng ổn định</span>
+                        </div>
+                        <div class="co-bank-grid">
+                            @foreach($availableBanks as $code => $bank)
+                            @php
+                                $isSelected = $selectedBankCode === $code;
+                            @endphp
+                            <label class="co-bank-option {{ $isSelected ? 'is-selected' : '' }}">
+                                <input type="radio" name="bank" value="{{ $code }}" {{ $isSelected ? 'checked' : '' }}>
+                                <img src="{{ asset(ltrim($bank['logo'], '/')) }}" alt="{{ $bank['name'] }}" class="co-bank-logo" width="40" height="22">
+                                <span class="co-bank-meta">
+                                    <span class="co-bank-code">
+                                        <span>{{ $code }}</span>
+                                        @if(!empty($bank['checkout_badge']))
+                                            <span class="co-bank-badge {{ str_contains($bank['checkout_badge'], 'chậm') ? 'co-bank-badge--slow' : '' }}">{{ $bank['checkout_badge'] }}</span>
+                                        @endif
+                                    </span>
+                                    <span class="co-bank-name">{{ $bank['name'] }}</span>
+                                </span>
+                            </label>
+                            @endforeach
+                        </div>
+                    </div>
+                    @elseif($selectedBank)
+                    <input type="hidden" name="bank" value="{{ $selectedBank['bank_code'] }}">
+                    <div class="co-bank-single">
+                        <span>🏦 Ngân hàng nhận QR</span>
+                        <span class="co-bank-single-info">
+                            <img src="{{ asset(ltrim($selectedBank['logo'], '/')) }}" alt="{{ $selectedBank['name'] }}" class="co-bank-logo" width="40" height="22">
+                            <span>{{ $selectedBank['name'] }}</span>
+                        </span>
+                    </div>
+                    @endif
                     <div style="margin-bottom: 14px;">
                         <label style="display:block;color:#475569;font-size:0.8rem;margin-bottom:5px;font-weight:600;">
                             📧 Gmail nhận tài khoản <span style="color:#94a3b8;font-weight:400;">(không bắt buộc)</span>
@@ -314,9 +473,13 @@
                         <i class="fas fa-check-circle"></i> Xác nhận và Tạo đơn hàng
                     </button>
                 </form>
-                @else
+                @elseif(!$accountsAvailable)
                 <button class="co-btn-pay" disabled style="background: #9ca3af; cursor: not-allowed;">
                     <i class="fas fa-ban"></i> Tạm hết tài khoản — Liên hệ Admin
+                </button>
+                @else
+                <button class="co-btn-pay" disabled style="background: #9ca3af; cursor: not-allowed;">
+                    <i class="fas fa-ban"></i> Tạm bảo trì cổng thanh toán — Liên hệ Admin
                 </button>
                 @endif
                 <a href="{{ route('home') }}" class="co-back-link">← Quay về trang chủ</a>
@@ -353,6 +516,18 @@
 
 @section('scripts')
 <script>
+document.querySelectorAll('input[name="bank"]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+        document.querySelectorAll('.co-bank-option').forEach(function (card) {
+            card.classList.remove('is-selected');
+        });
+        var selectedCard = radio.closest('.co-bank-option');
+        if (selectedCard) {
+            selectedCard.classList.add('is-selected');
+        }
+    });
+});
+
 var form = document.getElementById('checkoutForm');
 if (form) {
     form.addEventListener('submit', function(e) {

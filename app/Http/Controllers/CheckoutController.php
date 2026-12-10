@@ -9,6 +9,7 @@ use App\Services\AccountAllocationService;
 use App\Services\TelegramService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class CheckoutController extends Controller
@@ -23,12 +24,18 @@ class CheckoutController extends Controller
         $price = Price::findOrFail($request->price_id);
 
         $accountsAvailable = \App\Models\Account::available()->count() > 0;
+        $availableBanks = OrderHelper::getAvailableBanks();
+        $selectedBank = $availableBanks !== []
+            ? OrderHelper::getBankInfo($request->input('bank'))
+            : null;
 
         return view('checkout', [
             'price' => $price,
             'packageName' => OrderHelper::displayPackageName($price->hours),
             'formattedPrice' => OrderHelper::formatMoney($price->getEffectivePrice()),
             'accountsAvailable' => $accountsAvailable,
+            'availableBanks' => $availableBanks,
+            'selectedBank' => $selectedBank,
         ]);
     }
 
@@ -41,6 +48,7 @@ class CheckoutController extends Controller
             'price_id' => 'required|integer',
             'recaptcha_token' => 'required|string',
             'customer_email' => 'nullable|email|max:255',
+            'bank' => 'nullable|string|max:20',
         ]);
 
         $ipAddress = OrderHelper::getClientIP();
@@ -75,6 +83,12 @@ class CheckoutController extends Controller
             return back()->with('error', 'Hiện tại đã hết tài khoản trống. Vui lòng liên hệ admin Zalo 0777333763 để cấp thêm tài khoản.');
         }
 
+        if (OrderHelper::getAvailableBanks() === []) {
+            return back()->with('error', 'Hệ thống tạm thời chưa bật ngân hàng nhận tiền. Vui lòng liên hệ admin.');
+        }
+
+        $selectedBank = OrderHelper::getBankInfo($request->input('bank'));
+
         // Generate unique tracking code
         $trackingCode = $this->generateUniqueTrackingCode();
 
@@ -102,7 +116,7 @@ class CheckoutController extends Controller
         }
 
         // === Pay2S API ===
-        $payUrl = $this->createPay2sPayment($orderId, $trackingCode, $amount);
+        $payUrl = $this->createPay2sPayment($orderId, $trackingCode, $amount, $selectedBank['bank_code']);
 
         if (!$payUrl) {
             DB::table('orders')->where('id', $orderId)->delete();
@@ -117,15 +131,23 @@ class CheckoutController extends Controller
     private function verifyRecaptcha(string $token, string $ip): void
     {
         $secret = config('services.recaptcha.secret_key');
-        $response = file_get_contents('https://www.google.com/recaptcha/api/siteverify?' . http_build_query([
-            'secret' => $secret,
-            'response' => $token,
-            'remoteip' => $ip,
-        ]));
 
-        $result = json_decode($response, true);
+        try {
+            $response = Http::timeout(5)
+                ->asForm()
+                ->post('https://www.google.com/recaptcha/api/siteverify', [
+                    'secret' => $secret,
+                    'response' => $token,
+                    'remoteip' => $ip,
+                ]);
 
-        if (!$result['success'] || ($result['score'] ?? 0) < 0.5) {
+            $result = $response->json();
+        } catch (\Throwable $e) {
+            Log::warning('reCAPTCHA verify request failed: ' . $e->getMessage());
+            abort(403, 'Phát hiện hành vi bất thường. Vui lòng thử lại.');
+        }
+
+        if (! ($result['success'] ?? false) || ($result['score'] ?? 0) < 0.5) {
             abort(403, 'Phát hiện hành vi bất thường. Vui lòng thử lại.');
         }
     }
@@ -180,7 +202,7 @@ class CheckoutController extends Controller
         return 'DH' . date('dm') . time() % 1000000;
     }
 
-    private function createPay2sPayment(int $orderId, string $trackingCode, int $amount): ?string
+    private function createPay2sPayment(int $orderId, string $trackingCode, int $amount, ?string $preferredBankCode = null): ?string
     {
         $accessKey = config('services.pay2s.access_key');
         $secretKey = config('services.pay2s.secret_key');
@@ -189,45 +211,68 @@ class CheckoutController extends Controller
 
         $returnUrl = url("/order-status?token={$trackingCode}&orderCode={$orderId}");
         $ipnUrl = url('/webhook/pay2s');
-        $requestId = time() . '';
 
-        $bankList = [['account_number' => '20867091', 'bank_id' => 'acb']];
-
-        $rawHash = "accessKey={$accessKey}&amount={$amount}&bankAccounts=Array&ipnUrl={$ipnUrl}&orderId={$orderId}&orderInfo={$trackingCode}&partnerCode={$partnerCode}&redirectUrl={$returnUrl}&requestId={$requestId}&requestType=pay2s";
-        $signature = hash_hmac('sha256', $rawHash, $secretKey);
-
-        $payload = [
-            'accessKey' => $accessKey,
-            'partnerCode' => $partnerCode,
-            'partnerName' => $merchantName,
-            'requestId' => $requestId,
-            'amount' => $amount,
-            'orderId' => $orderId,
-            'orderInfo' => $trackingCode,
-            'orderType' => 'pay2s',
-            'bankAccounts' => $bankList,
-            'redirectUrl' => $returnUrl,
-            'ipnUrl' => $ipnUrl,
-            'requestType' => 'pay2s',
-            'signature' => $signature,
-        ];
-
-        $ch = curl_init('https://payment.pay2s.vn/v2/gateway/api/create');
-        curl_setopt_array($ch, [
-            CURLOPT_CUSTOMREQUEST => 'POST',
-            CURLOPT_POSTFIELDS => json_encode($payload),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT => 10,
-        ]);
-        $result = json_decode(curl_exec($ch), true);
-        curl_close($ch);
-
-        if (isset($result['status']) && $result['status'] == false) {
-            Log::error('Pay2S create failed: ' . ($result['message'] ?? 'Unknown'), $result);
+        $availableBanks = OrderHelper::getAvailableBanks();
+        if ($availableBanks === []) {
+            Log::error('Pay2S create failed: no payment bank account is enabled.');
             return null;
         }
 
-        return $result['payUrl'] ?? null;
+        $primaryBank = OrderHelper::getBankInfo($preferredBankCode);
+        $candidateBanks = [$primaryBank['bank_code'] => $primaryBank];
+        foreach ($availableBanks as $code => $bank) {
+            if (! isset($candidateBanks[$code])) {
+                $candidateBanks[$code] = $bank;
+            }
+        }
+
+        $attempt = 0;
+        foreach ($candidateBanks as $code => $bank) {
+            $requestId = time() . ($attempt > 0 ? '_' . $attempt : '');
+            $attempt++;
+
+            $bankList = [[
+                'account_number' => $bank['account'],
+                'bank_id' => $bank['pay2s_bank_id'] ?? strtolower($code),
+            ]];
+
+            $rawHash = "accessKey={$accessKey}&amount={$amount}&bankAccounts=Array&ipnUrl={$ipnUrl}&orderId={$orderId}&orderInfo={$trackingCode}&partnerCode={$partnerCode}&redirectUrl={$returnUrl}&requestId={$requestId}&requestType=pay2s";
+            $signature = hash_hmac('sha256', $rawHash, $secretKey);
+
+            $payload = [
+                'accessKey' => $accessKey,
+                'partnerCode' => $partnerCode,
+                'partnerName' => $merchantName,
+                'requestId' => $requestId,
+                'amount' => $amount,
+                'orderId' => $orderId,
+                'orderInfo' => $trackingCode,
+                'orderType' => 'pay2s',
+                'bankAccounts' => $bankList,
+                'redirectUrl' => $returnUrl,
+                'ipnUrl' => $ipnUrl,
+                'requestType' => 'pay2s',
+                'signature' => $signature,
+            ];
+
+            try {
+                $response = Http::timeout(10)
+                    ->asJson()
+                    ->post('https://payment.pay2s.vn/v2/gateway/api/create', $payload);
+
+                $result = $response->json();
+            } catch (\Throwable $e) {
+                Log::error("Pay2S create request failed for bank {$code}: " . $e->getMessage());
+                continue;
+            }
+
+            if (is_array($result) && (! isset($result['status']) || $result['status'] != false) && ! empty($result['payUrl'])) {
+                return $result['payUrl'];
+            }
+
+            Log::error("Pay2S create failed for bank {$code}: " . ($result['message'] ?? 'Unknown'), is_array($result) ? $result : []);
+        }
+
+        return null;
     }
 }
