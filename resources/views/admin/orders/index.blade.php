@@ -3,6 +3,23 @@
 @section('page-title', 'Quản Lý Đơn Hàng')
 
 @section('content')
+@if(session('reassigned_credentials'))
+@php $rc = session('reassigned_credentials'); @endphp
+<div style="margin-bottom:14px; padding:12px 16px; border-radius:12px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+    <div style="font-size:13px; color:var(--text-primary,#f1f5f9);">
+        <strong style="color:#10b981;">✅ Đã đổi TK đơn {{ $rc['tracking_code'] }}:</strong>
+        <code style="margin-left:6px; padding:3px 8px; border-radius:6px; background:var(--bg-primary,#0f172a); font-weight:700;">🔑 {{ $rc['username'] }} / 🔒 {{ $rc['password'] }}</code>
+        @if(!empty($rc['old_username']) && !empty($rc['cooldown_until']))
+            <span style="margin-left:8px; font-size:12px; color:#f59e0b;">(Acc cũ {{ $rc['old_username'] }} hẹn mở lúc {{ $rc['cooldown_until'] }})</span>
+        @endif
+    </div>
+    <button type="button" onclick="copyZaloCredentials(@js($rc['username']), @js($rc['password']), this)"
+        style="padding:7px 14px; border-radius:8px; border:none; background:#10b981; color:#fff; font-weight:700; font-size:12.5px; cursor:pointer; white-space:nowrap;">
+        📋 Copy gửi Zalo
+    </button>
+</div>
+@endif
+
 <div class="filter-bar">
     <form action="{{ route('admin.orders') }}" method="GET" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
         <input type="text" name="search" class="form-input" placeholder="Tìm mã đơn hàng..." value="{{ request('search') }}" style="width: 200px;">
@@ -163,46 +180,80 @@
     </div>
 </div>
 
-{{-- Reassign Account Modal --}}
-<div id="reassignModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10000; align-items:center; justify-content:center; padding:20px;">
-    <div style="background: var(--bg-secondary, #1e293b); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; width: 480px; max-width: 95%; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 60px rgba(0,0,0,0.6);">
+{{-- Reassign Account Modal (Compact — Identical UI/UX to ThueTaiKhoan) --}}
+<div id="reassignModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:10000; align-items:center; justify-content:center; padding:12px; box-sizing:border-box;">
+    <div style="background: var(--bg-secondary, #1e293b); color: var(--text-primary, #f1f5f9); border: 1px solid var(--border-color, rgba(255,255,255,0.12)); border-radius: 14px; width: 460px; max-width: 100%; max-height: 92vh; overflow-y: auto; box-shadow: 0 22px 50px rgba(0,0,0,0.5);">
         {{-- Header --}}
-        <div style="padding: 20px 24px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center;">
+        <div style="padding: 13px 16px; border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.08)); display: flex; justify-content: space-between; align-items: center;">
             <div>
-                <h3 style="margin: 0; font-size: 16px; color: var(--text-primary, #f1f5f9);">🔄 Đổi tài khoản</h3>
-                <p style="margin: 4px 0 0; font-size: 13px; color: var(--text-dimmed, #64748b);" id="reassignOrderInfo"></p>
+                <h3 style="margin: 0; font-size: 15px; color: var(--text-primary, #f1f5f9);">🔄 Đổi tài khoản</h3>
+                <p style="margin: 2px 0 0; font-size: 12px; color: var(--text-dimmed, #64748b);" id="reassignOrderInfo"></p>
             </div>
-            <button onclick="closeReassignModal()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-dimmed, #64748b); padding: 4px;">&times;</button>
+            <button onclick="closeReassignModal()" style="background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-dimmed, #94a3b8); padding: 4px;">✕</button>
         </div>
-        
+
         {{-- Body --}}
-        <div style="padding: 24px;">
+        <div style="padding: 14px 16px;">
             {{-- Tab buttons --}}
-            <div style="display: flex; gap: 8px; margin-bottom: 20px;">
+            <div style="display: flex; gap: 6px; margin-bottom: 12px;">
                 <button type="button" onclick="switchReassignTab('select')" id="tabSelect"
-                    style="flex: 1; padding: 10px; border: 2px solid #3b82f6; background: rgba(59,130,246,0.15); color: #3b82f6; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; transition: all 0.2s;">
+                    style="flex: 1; padding: 8px; border: 1.5px solid #3b82f6; background: rgba(59,130,246,0.14); color: #3b82f6; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12.5px;">
                     📋 Chọn từ kho
                 </button>
                 <button type="button" onclick="switchReassignTab('custom')" id="tabCustom"
-                    style="flex: 1; padding: 10px; border: 2px solid rgba(255,255,255,0.1); background: transparent; color: var(--text-dimmed, #64748b); border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; transition: all 0.2s;">
+                    style="flex: 1; padding: 8px; border: 1.5px solid var(--border-color, rgba(255,255,255,0.12)); background: transparent; color: var(--text-dimmed, #64748b); border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12.5px;">
                     ✏️ Nhập thủ công
                 </button>
             </div>
-            
+
+            {{-- Old Account Compact Manual Cooldown Box --}}
+            <div id="oldAccountCooldownBox" style="display:none; margin-bottom:12px; padding:10px 12px; border-radius:10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.32);">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:12px; font-weight:700; color:#f59e0b;">
+                        ⏳ Hẹn giờ acc cũ <strong id="oldAccountNameLabel" style="color:var(--text-primary,#f1f5f9);"></strong>:
+                    </span>
+                    <div style="display:inline-flex; align-items:center; gap:6px;">
+                        <input type="number" id="cdHoursInput" min="0" max="168" value="0" onfocus="this.select()" oninput="updateCooldownPreview()"
+                            style="width:48px; padding:5px 6px; border:1px solid var(--border-color,#475569); border-radius:6px; background:var(--bg-primary,#0f172a); color:var(--text-primary,#f1f5f9); font-weight:700; font-size:13px; text-align:center;">
+                        <span style="font-size:12px; font-weight:600;">giờ</span>
+                        <input type="number" id="cdMinutesInput" min="0" max="59" value="0" onfocus="this.select()" oninput="updateCooldownPreview()"
+                            style="width:48px; padding:5px 6px; border:1px solid var(--border-color,#475569); border-radius:6px; background:var(--bg-primary,#0f172a); color:var(--text-primary,#f1f5f9); font-weight:700; font-size:13px; text-align:center;">
+                        <span style="font-size:12px; font-weight:600;">phút</span>
+                    </div>
+                </div>
+
+                <div id="cdUnlockPreview" style="font-size:11.5px; font-weight:600; color:#f59e0b; margin:6px 0;"></div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:6px 14px; padding-top:6px; border-top:1px dashed rgba(245,158,11,0.28); font-size:11.5px;">
+                    <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                        <input type="checkbox" id="cdRequireRotation" checked onchange="updateCooldownPreview()" style="accent-color:#3b82f6;">
+                        <span>Đưa vào <strong>🔑 Đổi Pass</strong></span>
+                    </label>
+                    <label id="cdResetTimeWrap" style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                        <input type="checkbox" id="cdResetRentalTime" checked style="accent-color:#3b82f6;">
+                        <span>Tính lại giờ thuê từ lúc đổi</span>
+                    </label>
+                </div>
+            </div>
+
             {{-- Tab 1: Select from available accounts --}}
             <div id="panelSelect">
                 <div id="accountsLoading" style="text-align: center; padding: 20px; color: var(--text-dimmed, #64748b);">
                     ⏳ Đang tải danh sách tài khoản...
                 </div>
                 <div id="accountsList" style="display: none;">
-                    <p style="margin: 0 0 12px; font-size: 13px; color: var(--text-muted, #94a3b8);">
-                        <span id="accountsCount"></span> tài khoản <strong style="color: #3b82f6;">Unlocktool</strong> đang rảnh:
+                    <p style="margin: 0 0 10px; font-size: 12.5px; color: var(--text-muted, #94a3b8);">
+                        <strong id="accountsCount" style="color:#10b981;"></strong> tài khoản <strong style="color: #3b82f6;">Unlocktool</strong> đang rảnh (xếp nghỉ lâu nhất lên đầu):
                     </p>
-                    <form id="reassignSelectForm" method="POST">
+                    <form id="reassignSelectForm" method="POST" onsubmit="syncCooldownHiddenInputs(this, 'select')">
                         @csrf
-                        <div id="accountsRadioList" style="max-height: 280px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;"></div>
-                        <button type="submit" style="width: 100%; margin-top: 16px; padding: 12px; background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; border: none; border-radius: 10px; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 4px 12px rgba(59,130,246,0.3); transition: all 0.2s;">
-                            ✅ Xác nhận đổi
+                        <input type="hidden" name="cooldown_hours" value="0">
+                        <input type="hidden" name="cooldown_minutes" value="0">
+                        <input type="hidden" name="require_password_rotation" value="1">
+                        <input type="hidden" name="reset_rental_time" value="1">
+                        <div id="accountsRadioList" style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border-color, rgba(255,255,255,0.1)); border-radius: 10px;"></div>
+                        <button type="submit" style="width: 100%; margin-top: 14px; padding: 11px; background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; border: none; border-radius: 9px; font-weight: 700; font-size: 14px; cursor: pointer;">
+                            ✅ Xác nhận đổi & Copy TK gửi khách
                         </button>
                     </form>
                 </div>
@@ -211,23 +262,27 @@
                     <p style="color: var(--text-dimmed, #64748b); font-size: 13px;">Chuyển sang tab "Nhập thủ công" để nhập tài khoản</p>
                 </div>
             </div>
-            
+
             {{-- Tab 2: Custom input --}}
             <div id="panelCustom" style="display: none;">
-                <form id="reassignCustomForm" method="POST">
+                <form id="reassignCustomForm" method="POST" onsubmit="syncCooldownHiddenInputs(this, 'custom')">
                     @csrf
-                    <div style="margin-bottom: 16px;">
+                    <input type="hidden" name="cooldown_hours" value="0">
+                    <input type="hidden" name="cooldown_minutes" value="0">
+                    <input type="hidden" name="require_password_rotation" value="1">
+                    <input type="hidden" name="reset_rental_time" value="1">
+                    <div style="margin-bottom: 14px;">
                         <label style="display: block; font-weight: 600; color: var(--text-muted, #94a3b8); margin-bottom: 6px; font-size: 13px;">Tên tài khoản</label>
-                        <input type="text" name="custom_username" required placeholder="VD: Maiquyen05"
+                        <input type="text" name="custom_username" id="customUsernameInput" required placeholder="VD: Maiquyen05"
                             class="form-input" style="width: 100%; font-size: 14px;">
                     </div>
-                    <div style="margin-bottom: 20px;">
+                    <div style="margin-bottom: 16px;">
                         <label style="display: block; font-weight: 600; color: var(--text-muted, #94a3b8); margin-bottom: 6px; font-size: 13px;">Mật khẩu</label>
-                        <input type="text" name="custom_password" required placeholder="VD: unlock123"
+                        <input type="text" name="custom_password" id="customPasswordInput" required placeholder="VD: Unlock123"
                             class="form-input" style="width: 100%; font-size: 14px; font-family: monospace;">
                     </div>
-                    <button type="submit" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: none; border-radius: 10px; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 4px 12px rgba(16,185,129,0.3); transition: all 0.2s;">
-                        ✅ Xác nhận cập nhật
+                    <button type="submit" style="width: 100%; padding: 11px; background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: none; border-radius: 9px; font-weight: 700; font-size: 14px; cursor: pointer;">
+                        ✅ Xác nhận cập nhật & Copy TK
                     </button>
                 </form>
             </div>
@@ -236,12 +291,14 @@
 </div>
 
 <script>
+const ADMIN_ORDERS_BASE_URL = @json(url('/admin/orders'));
+
 // === Reissue Password Modal ===
 function openReissueModal(orderId, orderCode, accountName, currentPassword) {
     document.getElementById('reissue-order-code').textContent = orderCode;
     document.getElementById('reissue-account-name').textContent = '🔑 ' + accountName;
     document.getElementById('reissue-password').value = currentPassword;
-    document.getElementById('reissue-form').action = '/admin/orders/' + orderId + '/reissue-password';
+    document.getElementById('reissue-form').action = ADMIN_ORDERS_BASE_URL + '/' + orderId + '/reissue-password';
     var modal = document.getElementById('reissue-modal');
     modal.style.display = 'flex';
     setTimeout(function() { document.getElementById('reissue-password').select(); }, 100);
@@ -255,14 +312,95 @@ document.getElementById('reissue-modal').addEventListener('click', function(e) {
 
 // === Reassign Account Modal ===
 let currentReassignOrderId = null;
+let currentOrderHasOldAccount = false;
+
+function copyZaloCredentials(username, password, btn) {
+    const text = `🔑 ${username}\n🔒 ${password}`;
+    navigator.clipboard.writeText(text).then(() => {
+        if (btn) {
+            const orig = btn.innerHTML;
+            btn.innerHTML = '✅ Đã copy gửi Zalo!';
+            setTimeout(() => { btn.innerHTML = orig; }, 1800);
+        }
+    }).catch(() => {});
+}
+
+function getCooldownTotalMinutes() {
+    if (!currentOrderHasOldAccount) return 0;
+    const h = Math.max(0, parseInt(document.getElementById('cdHoursInput')?.value || '0', 10) || 0);
+    const m = Math.max(0, parseInt(document.getElementById('cdMinutesInput')?.value || '0', 10) || 0);
+    return (h * 60) + m;
+}
+
+function setCooldownMinutes(totalMins) {
+    document.getElementById('cdHoursInput').value = Math.floor(totalMins / 60);
+    document.getElementById('cdMinutesInput').value = totalMins % 60;
+    updateCooldownPreview();
+}
+
+function updateCooldownPreview() {
+    const preview = document.getElementById('cdUnlockPreview');
+    if (!preview) return;
+    const total = getCooldownTotalMinutes();
+    const rotate = document.getElementById('cdRequireRotation')?.checked;
+    if (total > 0) {
+        const target = new Date(Date.now() + total * 60000);
+        const hh = String(target.getHours()).padStart(2, '0');
+        const mm = String(target.getMinutes()).padStart(2, '0');
+        const h = Math.floor(total / 60);
+        const m = total % 60;
+        const dur = h > 0 ? (m > 0 ? `${h}h ${m}p` : `${h}h`) : `${m}p`;
+        preview.style.color = '#f59e0b';
+        preview.textContent = `➔ Khóa ${dur} • Tự mở lúc ${hh}:${mm}${rotate ? ' (sau khi đổi pass)' : ''}`;
+    } else if (rotate) {
+        preview.style.color = '#3b82f6';
+        preview.textContent = '➔ Không hẹn giờ • Khóa tạm chờ đổi pass xong mở bán ngay';
+    } else {
+        preview.style.color = '#10b981';
+        preview.textContent = '➔ Trả thẳng acc cũ về Chờ thuê ngay';
+    }
+}
+
+function syncCooldownHiddenInputs(form, mode) {
+    const h = currentOrderHasOldAccount ? (parseInt(document.getElementById('cdHoursInput')?.value || '0', 10) || 0) : 0;
+    const m = currentOrderHasOldAccount ? (parseInt(document.getElementById('cdMinutesInput')?.value || '0', 10) || 0) : 0;
+    const rot = currentOrderHasOldAccount && document.getElementById('cdRequireRotation')?.checked ? '1' : '0';
+    const rst = currentOrderHasOldAccount && document.getElementById('cdResetRentalTime')?.checked ? '1' : '0';
+
+    form.querySelector('input[name="cooldown_hours"]').value = Math.max(0, h);
+    form.querySelector('input[name="cooldown_minutes"]').value = Math.max(0, m);
+    form.querySelector('input[name="require_password_rotation"]').value = rot;
+    form.querySelector('input[name="reset_rental_time"]').value = rst;
+
+    try {
+        if (mode === 'select') {
+            const checked = form.querySelector('input[name="account_id"]:checked');
+            if (checked && checked.dataset.username && checked.dataset.password) {
+                navigator.clipboard.writeText(`🔑 ${checked.dataset.username}\n🔒 ${checked.dataset.password}`).catch(() => {});
+            }
+        } else {
+            const u = document.getElementById('customUsernameInput')?.value?.trim();
+            const p = document.getElementById('customPasswordInput')?.value?.trim();
+            if (u && p) {
+                navigator.clipboard.writeText(`🔑 ${u}\n🔒 ${p}`).catch(() => {});
+            }
+        }
+    } catch (e) {}
+}
+
+function escapeAttr(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 function openReassignModal(orderId, trackingCode) {
     currentReassignOrderId = orderId;
+    currentOrderHasOldAccount = false;
     document.getElementById('reassignOrderInfo').textContent = 'Đơn #' + orderId + ' — ' + trackingCode;
     document.getElementById('reassignModal').style.display = 'flex';
-    document.getElementById('reassignSelectForm').action = '/admin/orders/' + orderId + '/reassign-account';
-    document.getElementById('reassignCustomForm').action = '/admin/orders/' + orderId + '/reassign-account';
-    
+    document.getElementById('reassignSelectForm').action = ADMIN_ORDERS_BASE_URL + '/' + orderId + '/reassign-account';
+    document.getElementById('reassignCustomForm').action = ADMIN_ORDERS_BASE_URL + '/' + orderId + '/reassign-account';
+    document.getElementById('oldAccountCooldownBox').style.display = 'none';
+
     switchReassignTab('select');
     loadAvailableAccounts(orderId);
 }
@@ -277,21 +415,21 @@ function switchReassignTab(tab) {
     const tabCustom = document.getElementById('tabCustom');
     const panelSelect = document.getElementById('panelSelect');
     const panelCustom = document.getElementById('panelCustom');
-    
+
     if (tab === 'select') {
         tabSelect.style.borderColor = '#3b82f6';
-        tabSelect.style.background = 'rgba(59,130,246,0.15)';
+        tabSelect.style.background = 'rgba(59,130,246,0.14)';
         tabSelect.style.color = '#3b82f6';
-        tabCustom.style.borderColor = 'rgba(255,255,255,0.1)';
+        tabCustom.style.borderColor = 'var(--border-color, rgba(255,255,255,0.12))';
         tabCustom.style.background = 'transparent';
         tabCustom.style.color = 'var(--text-dimmed, #64748b)';
         panelSelect.style.display = 'block';
         panelCustom.style.display = 'none';
     } else {
         tabCustom.style.borderColor = '#10b981';
-        tabCustom.style.background = 'rgba(16,185,129,0.15)';
+        tabCustom.style.background = 'rgba(16,185,129,0.14)';
         tabCustom.style.color = '#10b981';
-        tabSelect.style.borderColor = 'rgba(255,255,255,0.1)';
+        tabSelect.style.borderColor = 'var(--border-color, rgba(255,255,255,0.12))';
         tabSelect.style.background = 'transparent';
         tabSelect.style.color = 'var(--text-dimmed, #64748b)';
         panelSelect.style.display = 'none';
@@ -303,37 +441,61 @@ function loadAvailableAccounts(orderId) {
     const loading = document.getElementById('accountsLoading');
     const list = document.getElementById('accountsList');
     const empty = document.getElementById('accountsEmpty');
-    
+
     loading.style.display = 'block';
     list.style.display = 'none';
     empty.style.display = 'none';
-    
-    fetch('/admin/orders/' + orderId + '/available-accounts')
+
+    fetch(ADMIN_ORDERS_BASE_URL + '/' + orderId + '/available-accounts')
         .then(r => r.json())
         .then(data => {
             loading.style.display = 'none';
-            
+
+            currentOrderHasOldAccount = Boolean(data.has_old_account);
+            const cdBox = document.getElementById('oldAccountCooldownBox');
+            if (currentOrderHasOldAccount) {
+                cdBox.style.display = 'block';
+                document.getElementById('oldAccountNameLabel').textContent = data.current_username ? `(${data.current_username})` : '';
+                document.getElementById('cdRequireRotation').checked = true;
+                document.getElementById('cdResetRentalTime').checked = true;
+                setCooldownMinutes(0);
+            } else {
+                cdBox.style.display = 'none';
+            }
+
             if (data.accounts.length === 0) {
                 empty.style.display = 'block';
                 return;
             }
-            
+
             list.style.display = 'block';
             document.getElementById('accountsCount').textContent = data.accounts.length;
-            
+
             const radioList = document.getElementById('accountsRadioList');
-            radioList.innerHTML = data.accounts.map((acc, i) => `
-                <label style="display:flex; align-items:center; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.05); cursor:pointer; gap:10px; transition:background 0.15s;"
-                    onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">
-                    <input type="radio" name="account_id" value="${acc.id}" ${i === 0 ? 'checked' : ''}
+            radioList.innerHTML = data.accounts.map((acc, i) => {
+                const safe = acc.idle_safe !== false;
+                const badgeBg = safe ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.16)';
+                const badgeColor = safe ? '#10b981' : '#f59e0b';
+                const badgeIcon = safe ? '🟢' : '🟡';
+                const idleText = acc.never_rented
+                    ? 'Chưa thuê'
+                    : (acc.idle_label ? `Nghỉ ${acc.idle_label}` : 'Sẵn sàng');
+                return `
+                <label style="display:flex; align-items:center; padding:10px 14px; border-bottom:1px solid var(--border-color, rgba(255,255,255,0.06)); cursor:pointer; gap:10px; transition:background 0.15s;"
+                    onmouseover="this.style.background='var(--bg-hover, rgba(255,255,255,0.05))'" onmouseout="this.style.background='transparent'">
+                    <input type="radio" name="account_id" value="${acc.id}" data-username="${escapeAttr(acc.username)}" data-password="${escapeAttr(acc.password)}" ${i === 0 ? 'checked' : ''}
                         style="accent-color:#3b82f6; width:16px; height:16px; flex-shrink:0;">
                     <div style="flex:1; min-width:0;">
-                        <div style="font-weight:600; color:var(--text-primary, #f1f5f9); font-size:13px;">${acc.username}</div>
-                        <div style="color:var(--text-dimmed, #64748b); font-family:monospace; font-size:11px;">🔒 ${acc.password}</div>
+                        <div style="font-weight:700; color:var(--text-primary, #f1f5f9); font-size:13px;">${escapeAttr(acc.username)}</div>
+                        <div style="color:var(--text-dimmed, #64748b); font-family:monospace; font-size:11.5px;">🔒 ${escapeAttr(acc.password)}</div>
                     </div>
+                    <span style="padding:3px 8px; border-radius:999px; background:${badgeBg}; color:${badgeColor}; font-size:11px; font-weight:700; white-space:nowrap;">
+                        ${badgeIcon} ${escapeAttr(idleText)}
+                    </span>
                     <span style="font-size:11px; color:var(--text-dimmed, #64748b);">#${acc.id}</span>
                 </label>
-            `).join('');
+            `;
+            }).join('');
         })
         .catch(err => {
             loading.style.display = 'none';

@@ -192,126 +192,276 @@ class AdminController extends Controller
     }
     
     /**
-     * Get available accounts for reassignment (AJAX).
+     * Get available accounts for reassignment (AJAX) — sorted by longest rested first (LRU).
      */
     public function getAvailableAccounts($id)
     {
+        Account::ensureCooldownColumn();
+        \App\Services\AccountAllocationService::releaseExpiredCooldowns();
+
         $order = Order::with('account')->findOrFail($id);
-        
-        $accounts = DB::table('accounts')
-            ->where('is_available', 1)
-            ->where(function ($q) {
-                $q->whereNull('note')->orWhere('note', '');
+
+        $latestOrders = DB::table('orders')
+            ->select('account_id', DB::raw('MAX(expires_at) as last_expired_at'))
+            ->whereIn('status', ['paid', 'completed', 'expired'])
+            ->whereNotNull('expires_at')
+            ->groupBy('account_id');
+
+        $hasCreatedAt = Schema::hasColumn('accounts', 'created_at');
+        $selectColumns = [
+            'accounts.id',
+            'accounts.username',
+            'accounts.password',
+            'latest_orders.last_expired_at',
+        ];
+        if ($hasCreatedAt) {
+            $selectColumns[] = 'accounts.created_at';
+        }
+
+        $query = DB::table('accounts')
+            ->leftJoinSub($latestOrders, 'latest_orders', function ($join) {
+                $join->on('accounts.id', '=', 'latest_orders.account_id');
             })
-            ->orderBy('id', 'asc')
-            ->get(['id', 'username', 'password']);
-        
+            ->where('accounts.is_available', 1)
+            ->where(function ($q) {
+                $q->whereNull('accounts.note')->orWhere('accounts.note', '');
+            });
+
+        Account::applyCooldownFilter($query, 'accounts.cooldown_until');
+
+        if ($hasCreatedAt) {
+            $query->orderByRaw('COALESCE(latest_orders.last_expired_at, accounts.created_at) ASC');
+        } else {
+            $query->orderByRaw('CASE WHEN latest_orders.last_expired_at IS NULL THEN 0 ELSE 1 END ASC')
+                ->orderBy('latest_orders.last_expired_at', 'asc');
+        }
+
+        $now = now();
+        $accounts = $query
+            ->orderBy('accounts.id', 'asc')
+            ->get($selectColumns)
+            ->map(function ($acc) use ($now, $hasCreatedAt) {
+                $idleSince = null;
+                $neverRented = empty($acc->last_expired_at);
+                if (! $neverRented) {
+                    $parsed = \Carbon\Carbon::parse($acc->last_expired_at);
+                    if ($parsed->isPast()) {
+                        $idleSince = $parsed;
+                    }
+                } elseif ($hasCreatedAt && ! empty($acc->created_at)) {
+                    $parsed = \Carbon\Carbon::parse($acc->created_at);
+                    if ($parsed->isPast()) {
+                        $idleSince = $parsed;
+                    }
+                }
+
+                $idleMinutes = $idleSince ? (int) $idleSince->diffInMinutes($now) : null;
+                if ($neverRented && $idleMinutes === null) {
+                    $idleLabel = 'Chưa thuê';
+                } elseif ($idleMinutes !== null) {
+                    $h = intdiv($idleMinutes, 60);
+                    $m = $idleMinutes % 60;
+                    $idleLabel = $h > 0 ? "{$h}h {$m}p" : "{$m}p";
+                } else {
+                    $idleLabel = 'Sẵn sàng';
+                }
+
+                return [
+                    'id' => $acc->id,
+                    'username' => $acc->username,
+                    'password' => $acc->password,
+                    'idle_minutes' => $idleMinutes,
+                    'idle_label' => $idleLabel,
+                    'never_rented' => $neverRented,
+                    'idle_safe' => $neverRented || ($idleMinutes !== null && $idleMinutes >= 360),
+                ];
+            })
+            ->values();
+
         return response()->json([
             'accounts' => $accounts,
             'current_account_id' => $order->account_id,
             'current_username' => $order->account->username ?? null,
+            'has_old_account' => (bool) $order->account_id,
+            'order_hours' => (int) ($order->hours ?? 0),
+            'service_type' => 'Unlocktool',
         ]);
     }
-    
+
     /**
-     * Reassign a different account to an order.
+     * Reassign a different account to an order + schedule minute-accurate PC cooldown on old account.
      */
     public function reassignAccount(Request $request, $id)
     {
+        Account::ensureCooldownColumn();
+
         $order = Order::with('account')->findOrFail($id);
-        
+
         $request->validate([
             'account_id' => 'nullable|integer',
             'custom_username' => 'nullable|string|max:255',
             'custom_password' => 'nullable|string|max:255',
+            'cooldown_hours' => 'nullable|integer|min:0|max:168',
+            'cooldown_minutes' => 'nullable|integer|min:0|max:59',
+            'require_password_rotation' => 'nullable|boolean',
+            'reset_rental_time' => 'nullable|boolean',
         ]);
-        
+
         $oldAccountId = $order->account_id;
-        
+        $oldUsername = $order->account->username ?? null;
+
+        $cooldownHours = max(0, (int) $request->input('cooldown_hours', 0));
+        $cooldownMinutes = max(0, min(59, (int) $request->input('cooldown_minutes', 0)));
+        $totalCooldownMinutes = ($cooldownHours * 60) + $cooldownMinutes;
+        $cooldownUntil = $totalCooldownMinutes > 0 ? now()->addMinutes($totalCooldownMinutes) : null;
+
+        $requireRotation = $request->has('require_password_rotation')
+            ? $request->boolean('require_password_rotation')
+            : true;
+        $resetRentalTime = $request->has('reset_rental_time')
+            ? $request->boolean('reset_rental_time')
+            : true;
+
+        $lockOldAccount = function (int $oldId) use ($cooldownUntil, $totalCooldownMinutes, $requireRotation): void {
+            $shouldStayLocked = $requireRotation || $totalCooldownMinutes > 0;
+            $oldUpdate = [
+                'is_available' => $shouldStayLocked ? 0 : 1,
+                'note' => null,
+                'rental_expires_at' => null,
+                'rental_order_code' => null,
+                'needs_password_sync' => $requireRotation ? 1 : 0,
+                'password_changed' => $requireRotation ? 0 : ($totalCooldownMinutes > 0 ? 1 : 0),
+                'new_password' => $requireRotation ? ('Unlock' . random_int(100, 999)) : null,
+            ];
+            if (Schema::hasColumn('accounts', 'note_date')) {
+                $oldUpdate['note_date'] = null;
+            }
+            if (Account::supportsCooldown()) {
+                $oldUpdate['cooldown_until'] = $cooldownUntil;
+            }
+            DB::table('accounts')->where('id', $oldId)->update($oldUpdate);
+        };
+
+        $buildSuccessFeedback = function (string $newUsername, string $newPassword) use ($order, $oldAccountId, $oldUsername, $cooldownUntil, $totalCooldownMinutes, $requireRotation): array {
+            $msg = "Đã đổi tài khoản sang {$newUsername} cho đơn #{$order->id} ({$order->tracking_code})!";
+            if ($oldAccountId && $oldUsername) {
+                if ($cooldownUntil) {
+                    $h = intdiv($totalCooldownMinutes, 60);
+                    $m = $totalCooldownMinutes % 60;
+                    $dur = $h > 0 ? ($m > 0 ? "{$h}h{$m}p" : "{$h}h") : "{$m}p";
+                    $msg .= " Acc cũ {$oldUsername} đã hẹn mở lúc " . $cooldownUntil->format('H:i') . " ({$dur})" . ($requireRotation ? ' + chờ Đổi Pass.' : '.');
+                } elseif ($requireRotation) {
+                    $msg .= " Acc cũ {$oldUsername} đã khóa tạm chờ Đổi Pass.";
+                }
+            }
+
+            return [
+                'message' => $msg,
+                'credentials' => [
+                    'order_id' => $order->id,
+                    'tracking_code' => $order->tracking_code,
+                    'username' => $newUsername,
+                    'password' => $newPassword,
+                    'old_username' => $oldUsername,
+                    'cooldown_until' => $cooldownUntil ? $cooldownUntil->format('H:i d/m') : null,
+                ],
+            ];
+        };
+
         // Option 1: Select from available accounts
         if ($request->filled('account_id')) {
             $newAccount = DB::table('accounts')->where('id', $request->account_id)->first();
-            
-            if (!$newAccount) {
+
+            if (! $newAccount) {
                 return back()->with('error', 'Tài khoản không tồn tại!');
             }
-            
-            // Release old account + generate new password
-            if ($oldAccountId && $oldAccountId != $request->account_id) {
-                $newPass = 'Unlock' . random_int(100, 999);
-                DB::table('accounts')->where('id', $oldAccountId)->update([
-                    'is_available' => 1,
-                    'note' => null,
-                    'note_date' => null,
-                    'new_password' => $newPass,
-                    'needs_password_sync' => 1,
-                    'password_changed' => 0,
-                    'rental_expires_at' => null,
-                    'rental_order_code' => null,
-                ]);
+
+            if ($oldAccountId && (int) $oldAccountId !== (int) $request->account_id) {
+                $lockOldAccount((int) $oldAccountId);
             }
-            
-            // Assign new account to order
+
+            if ($resetRentalTime && (int) $order->hours > 0) {
+                $order->expires_at = now()->addHours((int) $order->hours);
+            }
             $order->account_id = $newAccount->id;
+            if ($order->status === 'paid') {
+                $order->status = 'completed';
+            }
+            $order->paid_at = $order->paid_at ?? now();
             $order->save();
-            
-            // Lock new account
-            DB::table('accounts')->where('id', $newAccount->id)->update([
+
+            $newAccUpdate = [
                 'is_available' => 0,
+                'password_changed' => 0,
                 'rental_expires_at' => $order->expires_at,
                 'rental_order_code' => $order->tracking_code,
                 'password_synced_at' => null,
                 'needs_password_sync' => 0,
                 'new_password' => null,
-            ]);
-            
-            Log::info("Admin reassigned order #{$order->id} ({$order->tracking_code}): account #{$oldAccountId} → #{$newAccount->id} ({$newAccount->username})");
-            
-            return back()->with('success', "Đã đổi tài khoản thành {$newAccount->username} cho đơn #{$order->id}!");
+            ];
+            if (Account::supportsCooldown()) {
+                $newAccUpdate['cooldown_until'] = null;
+            }
+            DB::table('accounts')->where('id', $newAccount->id)->update($newAccUpdate);
+
+            Log::info("Admin reassigned order #{$order->id} ({$order->tracking_code}): account #{$oldAccountId} → #{$newAccount->id} ({$newAccount->username}), cooldown={$totalCooldownMinutes}m");
+
+            $feedback = $buildSuccessFeedback($newAccount->username, $newAccount->password);
+
+            return back()
+                ->with('success', $feedback['message'])
+                ->with('reassigned_credentials', $feedback['credentials']);
         }
-        
+
         // Option 2: Custom username/password (manual entry)
         if ($request->filled('custom_username') && $request->filled('custom_password')) {
-            // Release old account
-            if ($oldAccountId) {
-                $newPass = 'Unlock' . random_int(100, 999);
-                DB::table('accounts')->where('id', $oldAccountId)->update([
-                    'is_available' => 1,
-                    'note' => null,
-                    'note_date' => null,
-                    'new_password' => $newPass,
-                    'needs_password_sync' => 1,
-                    'password_changed' => 0,
-                    'rental_expires_at' => null,
-                    'rental_order_code' => null,
-                ]);
-            }
-            
-            // Try to find existing account by username
             $existingAccount = DB::table('accounts')
                 ->where('username', $request->custom_username)
                 ->first();
-            
+
+            if ($oldAccountId && (! $existingAccount || (int) $existingAccount->id !== (int) $oldAccountId)) {
+                $lockOldAccount((int) $oldAccountId);
+            }
+
+            if ($resetRentalTime && (int) $order->hours > 0) {
+                $order->expires_at = now()->addHours((int) $order->hours);
+            }
+            if ($order->status === 'paid') {
+                $order->status = 'completed';
+            }
+            $order->paid_at = $order->paid_at ?? now();
+
             if ($existingAccount) {
                 $order->account_id = $existingAccount->id;
                 $order->save();
-                
-                DB::table('accounts')->where('id', $existingAccount->id)->update([
+
+                $customUpdate = [
                     'is_available' => 0,
                     'password' => $request->custom_password,
+                    'password_changed' => 0,
                     'rental_expires_at' => $order->expires_at,
                     'rental_order_code' => $order->tracking_code,
-                ]);
+                    'needs_password_sync' => 0,
+                    'new_password' => null,
+                ];
+                if (Account::supportsCooldown()) {
+                    $customUpdate['cooldown_until'] = null;
+                }
+                DB::table('accounts')->where('id', $existingAccount->id)->update($customUpdate);
             } else {
                 $order->account_id = null;
                 $order->save();
             }
-            
-            Log::info("Admin manually reassigned order #{$order->id} ({$order->tracking_code}): custom account {$request->custom_username}");
-            
-            return back()->with('success', "Đã cập nhật tài khoản {$request->custom_username} cho đơn #{$order->id}!");
+
+            Log::info("Admin manually reassigned order #{$order->id} ({$order->tracking_code}): custom account {$request->custom_username}, cooldown={$totalCooldownMinutes}m");
+
+            $feedback = $buildSuccessFeedback($request->custom_username, $request->custom_password);
+
+            return back()
+                ->with('success', $feedback['message'])
+                ->with('reassigned_credentials', $feedback['credentials']);
         }
-        
+
         return back()->with('error', 'Vui lòng chọn tài khoản hoặc nhập thông tin tài khoản!');
     }
     
@@ -319,20 +469,17 @@ class AdminController extends Controller
     
     public function accounts(Request $request)
     {
+        Account::ensureCooldownColumn();
+        \App\Services\AccountAllocationService::releaseExpiredCooldowns();
+
+        $nowStr = now()->toDateTimeString();
+
         // Advanced query with sorting logic
         $latestOrders = DB::table('orders')
             ->select('account_id', DB::raw('MAX(expires_at) as latest_expires_at'))
-            ->whereIn('status', ['paid', 'completed'])
+            ->whereIn('status', ['paid', 'completed', 'expired'])
             ->groupBy('account_id');
 
-        // Sắp xếp theo thứ tự:
-        // 1. Đang thuê - Hết hạn - CHƯA ghi chú (cần xử lý gấp)
-        // 2. Đang thuê - Còn thời gian (không ghi chú)
-        // 3. Đang thuê - Còn thời gian + có ghi chú
-        // 4. Đang thuê - Hết hạn - ĐÃ ghi chú (đã biết rồi)
-        // 5. Đang thuê - Có ghi chú (không có order)
-        // 6. Đang thuê - Khác
-        // 7. Chờ thuê
         $accounts = DB::table('accounts')
             ->leftJoinSub($latestOrders, 'latest_orders', function ($join) {
                 $join->on('accounts.id', '=', 'latest_orders.account_id');
@@ -340,22 +487,22 @@ class AdminController extends Controller
             ->select('accounts.*', 'latest_orders.latest_expires_at as sorting_expires_at')
             ->orderByRaw("
                 CASE 
-                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at < NOW() AND (accounts.note IS NULL OR accounts.note = '') THEN 1
-                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at >= NOW() AND (accounts.note IS NULL OR accounts.note = '') THEN 2
-                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at >= NOW() AND accounts.note IS NOT NULL AND accounts.note != '' THEN 3
-                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at < NOW() AND accounts.note IS NOT NULL AND accounts.note != '' THEN 4
+                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at < ? AND (accounts.note IS NULL OR accounts.note = '') THEN 1
+                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at >= ? AND (accounts.note IS NULL OR accounts.note = '') THEN 2
+                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at >= ? AND accounts.note IS NOT NULL AND accounts.note != '' THEN 3
+                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at < ? AND accounts.note IS NOT NULL AND accounts.note != '' THEN 4
                     WHEN accounts.is_available = 0 AND accounts.note IS NOT NULL AND accounts.note != '' THEN 5
                     WHEN accounts.is_available = 0 THEN 6
                     ELSE 7
                 END ASC
-            ")
+            ", [$nowStr, $nowStr, $nowStr, $nowStr])
             ->orderByRaw("
                 CASE 
-                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at >= NOW() 
+                    WHEN accounts.is_available = 0 AND latest_orders.latest_expires_at IS NOT NULL AND latest_orders.latest_expires_at >= ? 
                         THEN latest_orders.latest_expires_at
                     ELSE NULL 
                 END ASC
-            ")
+            ", [$nowStr])
             ->orderByRaw("
                 CASE 
                     WHEN accounts.is_available = 1 THEN COALESCE(latest_orders.latest_expires_at, accounts.created_at)
@@ -407,10 +554,20 @@ class AdminController extends Controller
             )
             ->first();
         
+        $cooldownCount = Account::supportsCooldown()
+            ? DB::table('accounts')
+                ->where('is_available', 0)
+                ->whereNotNull('cooldown_until')
+                ->where('cooldown_until', '>', now())
+                ->count()
+            : 0;
+
         $stats = [
             'total' => $statsRaw->total ?? 0,
             'available' => $statsRaw->available ?? 0,
             'renting' => $statsRaw->renting ?? 0,
+            'needs_password' => static::getPasswordRotationCount(),
+            'cooldown' => $cooldownCount,
         ];
         
         return view('admin.accounts.index', compact('accounts', 'stats'));
@@ -461,11 +618,16 @@ class AdminController extends Controller
         
         $updateData = ['is_available' => $newAvailable ? 1 : 0];
         
-        // If toggling to available, also clear note and note_date
+        // If toggling to available, also clear note, note_date, and PC cooldown timer
         if ($newAvailable) {
             $updateData['note'] = null;
-            $updateData['note_date'] = null;
+            if (Schema::hasColumn('accounts', 'note_date')) {
+                $updateData['note_date'] = null;
+            }
             $updateData['password_changed'] = 0;
+            if (Account::supportsCooldown()) {
+                $updateData['cooldown_until'] = null;
+            }
         }
         
         // Also save password if provided (from edit page)
@@ -490,25 +652,55 @@ class AdminController extends Controller
     
     public function updateAccount(Request $request, $id)
     {
+        Account::ensureCooldownColumn();
+        $account = DB::table('accounts')->where('id', $id)->first();
+
         $data = [];
         if ($request->has('username')) $data['username'] = $request->username;
         if ($request->has('password')) $data['password'] = $request->password;
         if ($request->has('note')) $data['note'] = $request->note;
-        if ($request->has('note_date')) $data['note_date'] = $request->note_date;
+        if ($request->has('note_date') && Schema::hasColumn('accounts', 'note_date')) $data['note_date'] = $request->note_date;
         if ($request->has('expires_at')) $data['expires_at'] = $request->expires_at;
-        
+
+        if (Account::supportsCooldown() && $account) {
+            if ($request->boolean('clear_cooldown')) {
+                $data['cooldown_until'] = null;
+                $hasActiveRental = DB::table('orders')
+                    ->where('account_id', $id)
+                    ->whereIn('status', ['paid', 'completed'])
+                    ->whereNotNull('expires_at')
+                    ->where('expires_at', '>', now())
+                    ->exists();
+                $passwordRotated = (int) ($account->password_changed ?? 0) === 1
+                    || ((int) ($account->needs_password_sync ?? 0) === 0 && ! empty($account->password_synced_at));
+                if (! $hasActiveRental && $passwordRotated && empty($account->note)) {
+                    $data['is_available'] = 1;
+                    $data['password_changed'] = 0;
+                }
+            } elseif ($request->filled('cooldown_minutes_total')) {
+                $mins = max(0, (int) $request->input('cooldown_minutes_total'));
+                if ($mins > 0) {
+                    $data['cooldown_until'] = now()->addMinutes($mins);
+                    $data['is_available'] = 0;
+                } else {
+                    $data['cooldown_until'] = null;
+                }
+            }
+        }
+
         // Nếu thêm ghi chú → tự động chuyển Đang thuê
-        if ($request->has('note') && !empty($request->note)) {
+        if ($request->has('note') && ! empty($request->note)) {
             $data['is_available'] = 0;
         }
-        
-        if (!empty($data)) {
+
+        if (! empty($data)) {
             DB::table('accounts')->where('id', $id)->update($data);
         }
-        
+
         if ($request->expectsJson()) {
             return response()->json(['success' => true, 'message' => 'Cập nhật thành công!']);
         }
+
         return redirect()->route('admin.accounts')->with('success', 'Cập nhật tài khoản thành công!');
     }
     
@@ -599,14 +791,21 @@ class AdminController extends Controller
             return redirect()->route('admin.accounts')->with('error', 'Tất cả tài khoản đã chọn đều có ghi chú. Phải xóa ghi chú trước khi chuyển sang Chờ thuê!');
         }
         
+        $batchUpdate = [
+            'is_available' => 1,
+            'note' => null,
+            'password_changed' => 0,
+        ];
+        if (Schema::hasColumn('accounts', 'note_date')) {
+            $batchUpdate['note_date'] = null;
+        }
+        if (Account::supportsCooldown()) {
+            $batchUpdate['cooldown_until'] = null;
+        }
+
         $affected = DB::table('accounts')
             ->whereIn('id', $idsWithoutNotes)
-            ->update([
-                'is_available' => 1,
-                'note' => null,
-                'note_date' => null,
-                'password_changed' => 0,
-            ]);
+            ->update($batchUpdate);
         
         // Expire any active orders for these accounts
         DB::table('orders')
@@ -1545,51 +1744,58 @@ class AdminController extends Controller
      */
     public function passwordRotation(Request $request)
     {
+        Account::ensureCooldownColumn();
+        \App\Services\AccountAllocationService::releaseExpiredCooldowns();
+
         $serviceColors = [
             'Unlocktool' => '#f97316',
         ];
         $typeLabels = [
             'Unlocktool' => 'UnlockTool',
         ];
-        
+
         $currentType = $request->get('type');
         $soonThreshold = now()->addMinutes(45);
-        
+
+        $selectCols = [
+            'accounts.id', 'accounts.username', 'accounts.password',
+            'accounts.type', 'accounts.is_available',
+            'accounts.new_password', 'accounts.needs_password_sync',
+            'accounts.password_synced_at', 'accounts.expires_at',
+        ];
+        $groupCols = $selectCols;
+        if (Account::supportsCooldown()) {
+            $selectCols[] = 'accounts.cooldown_until';
+            $groupCols[] = 'accounts.cooldown_until';
+        }
+        $selectCols[] = DB::raw('MAX(orders.expires_at) as expired_at');
+        $selectCols[] = DB::raw('MAX(orders.tracking_code) as order_code');
+
         $query = DB::table('accounts')
             ->leftJoin('orders', function ($join) {
                 $join->on('accounts.id', '=', 'orders.account_id')
-                     ->whereIn('orders.status', ['completed', 'expired'])
+                     ->whereIn('orders.status', ['paid', 'completed', 'expired'])
                      ->whereNotNull('orders.expires_at');
             })
-            ->select(
-                'accounts.id', 'accounts.username', 'accounts.password',
-                'accounts.type', 'accounts.is_available',
-                'accounts.new_password', 'accounts.needs_password_sync',
-                'accounts.password_synced_at', 'accounts.expires_at',
-                DB::raw('MAX(orders.expires_at) as expired_at'),
-                DB::raw('MAX(orders.tracking_code) as order_code')
-            )
+            ->select(...$selectCols)
             // Only accounts WITHOUT notes
             ->where(function ($noteQ) {
                 $noteQ->whereNull('accounts.note')->orWhere('accounts.note', '');
             })
-            // CHỈ hiện acc đang thuê (is_available=0), ẩn acc đã chờ thuê (is_available=1)
+            // CHỈ hiện acc đang thuê/khóa (is_available=0), ẩn acc đã chờ thuê (is_available=1)
             ->where('accounts.is_available', 0)
-            ->where('accounts.password_changed', 0) // Chi hien acc chua doi pass
-            ->groupBy(
-                'accounts.id', 'accounts.username', 'accounts.password',
-                'accounts.type', 'accounts.is_available', 'accounts.new_password',
-                'accounts.needs_password_sync', 'accounts.password_synced_at',
-                'accounts.expires_at'
-            )
-            // Chỉ hiện acc hết hạn hoặc còn dưới 45 phút
-            ->having(DB::raw('MAX(orders.expires_at)'), '<', $soonThreshold);
-        
+            ->where('accounts.password_changed', 0)
+            ->groupBy(...$groupCols)
+            // Hết hạn / sắp hết hạn trong 45 phút HOẶC bị đổi acc kẹt PC cần đổi pass (kể cả chưa từng có đơn cũ)
+            ->havingRaw('(MAX(orders.expires_at) < ? OR (MAX(orders.expires_at) IS NULL AND MAX(accounts.needs_password_sync) = 1))', [$soonThreshold]);
+
         if ($currentType) {
             $query->where('accounts.type', $currentType);
         }
-        
-        $accounts = $query->orderBy('expired_at', 'asc')->get();
+
+        $accounts = $query
+            ->orderByRaw("COALESCE(MAX(orders.expires_at), '1970-01-01 00:00:00') ASC")
+            ->get();
         
         // Auto-generate new password if not set
         foreach ($accounts as $account) {
@@ -1665,45 +1871,69 @@ class AdminController extends Controller
      */
     public function markPasswordSynced($id)
     {
+        Account::ensureCooldownColumn();
+
         $account = DB::table('accounts')->where('id', $id)->first();
-        if (!$account) {
+        if (! $account) {
             return response()->json(['success' => false, 'error' => 'Account không tồn tại!']);
         }
-        
-        // Check xem order mới nhất đã hết hạn chưa
-        $latestOrder = DB::table('orders')
+
+        // Check xem có đơn thuê đang còn hạn không
+        $activeOrder = DB::table('orders')
             ->where('account_id', $id)
-            ->whereIn('status', ['completed', 'expired'])
+            ->whereIn('status', ['paid', 'completed'])
             ->whereNotNull('expires_at')
+            ->where('expires_at', '>', now())
             ->orderBy('expires_at', 'desc')
             ->first();
-        
-        $isExpired = !$latestOrder || \Carbon\Carbon::parse($latestOrder->expires_at)->isPast();
-        
+
+        $cooldownUntil = (Account::supportsCooldown() && ! empty($account->cooldown_until))
+            ? \Carbon\Carbon::parse($account->cooldown_until)
+            : null;
+        $hasActiveCooldown = ! $activeOrder && $cooldownUntil && $cooldownUntil->isFuture();
+
         $updateData = [
-            // Nếu còn hạn → password_changed=1 để khách thấy "MK đã thay đổi" (pass mới không dùng được)
-            // Nếu hết hạn → password_changed=0 (khách thấy "Phiên thuê đã kết thúc" anyway)
-            'password_changed'    => $isExpired ? 0 : 1,
+            'password_changed' => ($activeOrder || $hasActiveCooldown) ? 1 : 0,
             'needs_password_sync' => 0,
-            'password_synced_at'  => now(),
+            'password_synced_at' => now(),
         ];
-        
-        // Chỉ chuyển "chờ thuê" nếu order đã hết hạn
-        // Nếu còn thời gian → giữ is_available=0, chờ hết hạn tự nhiên
-        if ($isExpired) {
-            $updateData['is_available'] = 1;
-        }
-        
-        if (!empty($account->new_password)) {
+
+        if (! empty($account->new_password)) {
             $updateData['password'] = $account->new_password;
             $updateData['new_password'] = null;
         }
-        
+
+        if ($activeOrder) {
+            $updateData['is_available'] = 0;
+            $status = 'giữ đang thuê (còn hạn)';
+            $message = 'Đã đổi pass. Còn thời gian thuê — tự chuyển chờ thuê khi hết hạn.';
+        } elseif ($hasActiveCooldown) {
+            $updateData['is_available'] = 0;
+            $unlockTime = $cooldownUntil->format('H:i');
+            $status = "hẹn giờ kẹt PC tới {$unlockTime}";
+            $message = "Đã đổi pass. Đang hẹn giờ kẹt PC — tự chuyển chờ thuê lúc {$unlockTime}.";
+        } else {
+            $updateData['is_available'] = 1;
+            $updateData['rental_expires_at'] = null;
+            $updateData['rental_order_code'] = null;
+            if (Account::supportsCooldown()) {
+                $updateData['cooldown_until'] = null;
+            }
+            $status = 'chờ thuê';
+            $message = 'Đã đổi pass + chuyển chờ thuê.';
+        }
+
         DB::table('accounts')->where('id', $id)->update($updateData);
-        $status = $isExpired ? 'chờ thuê' : 'giữ đang thuê (còn hạn)';
         Log::info("Password synced: #{$id} ({$account->username}) → {$status}");
-        
-        return response()->json(['success' => true, 'released' => $isExpired]);
+
+        return response()->json([
+            'success' => true,
+            'released' => ! $activeOrder && ! $hasActiveCooldown,
+            'still_renting' => (bool) $activeOrder,
+            'still_cooldown' => (bool) $hasActiveCooldown,
+            'cooldown_until' => $hasActiveCooldown ? $cooldownUntil->format('H:i') : null,
+            'message' => $message,
+        ]);
     }
     
     /**
@@ -1732,19 +1962,21 @@ class AdminController extends Controller
     {
         try {
             $soonThreshold = now()->addMinutes(45);
+
             return DB::table('accounts')
+                ->leftJoin('orders', function ($join) {
+                    $join->on('accounts.id', '=', 'orders.account_id')
+                        ->whereIn('orders.status', ['paid', 'completed', 'expired'])
+                        ->whereNotNull('orders.expires_at');
+                })
                 ->where(function ($noteQ) {
-                    $noteQ->whereNull('note')->orWhere('note', '');
+                    $noteQ->whereNull('accounts.note')->orWhere('accounts.note', '');
                 })
-                // CHỈ đếm acc đang thuê (is_available=0)
-                ->where('is_available', 0)
-                ->where('password_changed', 0) // Chi dem acc chua doi pass
-                ->whereExists(function ($sub) use ($soonThreshold) {
-                    $sub->select(DB::raw(1))->from('orders')
-                        ->whereColumn('orders.account_id', 'accounts.id')
-                        ->whereIn('orders.status', ['completed', 'expired'])
-                        ->where('orders.expires_at', '<', $soonThreshold);
-                })
+                ->where('accounts.is_available', 0)
+                ->where('accounts.password_changed', 0)
+                ->groupBy('accounts.id')
+                ->havingRaw('(MAX(orders.expires_at) < ? OR (MAX(orders.expires_at) IS NULL AND MAX(accounts.needs_password_sync) = 1))', [$soonThreshold])
+                ->get()
                 ->count();
         } catch (\Exception $e) {
             return 0;

@@ -23,11 +23,15 @@
     .acc-stat-item.total { border-color: #3b82f6; }
     .acc-stat-item.available { border-color: #10b981; }
     .acc-stat-item.renting { border-color: #f97316; }
+    .acc-stat-item.expired { border-color: #ef4444; }
+    .acc-stat-item.cooldown { border-color: #8b5cf6; }
     .acc-stat-label { font-size: 12px; color: #64748b; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
     .acc-stat-value { font-size: 32px; font-weight: 800; }
     .acc-stat-item.total .acc-stat-value { color: #3b82f6; }
     .acc-stat-item.available .acc-stat-value { color: #10b981; }
     .acc-stat-item.renting .acc-stat-value { color: #f97316; }
+    .acc-stat-item.expired .acc-stat-value { color: #ef4444; }
+    .acc-stat-item.cooldown .acc-stat-value { color: #7c3aed; }
     
     /* Add Form - Clean Design */
     .add-form { 
@@ -180,6 +184,18 @@
         transition: all 0.2s;
     }
     .edit-btn:hover { transform: translateY(-1px); }
+    .timer-btn {
+        padding: 5px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid #ddd6fe;
+        background: #f5f3ff;
+        color: #6d28d9;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .timer-btn:hover { background: #ede9fe; border-color: #c4b5fd; }
     
     /* Status Badges */
     .status-badge { 
@@ -202,6 +218,10 @@
     .status-badge.expired { 
         background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); 
         color: #fff; 
+    }
+    .status-badge.cooldown {
+        background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+        color: #fff;
     }
     .status-time { 
         font-size: 12px; 
@@ -271,6 +291,16 @@
         <div class="acc-stat-label">Đang thuê</div>
         <div class="acc-stat-value">{{ $stats['renting'] }}</div>
     </div>
+    <div class="acc-stat-item expired">
+        <div class="acc-stat-label">Cần đổi mật khẩu</div>
+        <div class="acc-stat-value">{{ $stats['needs_password'] ?? 0 }}</div>
+    </div>
+    @if(($stats['cooldown'] ?? 0) > 0)
+    <div class="acc-stat-item cooldown">
+        <div class="acc-stat-label">Hẹn giờ kẹt PC</div>
+        <div class="acc-stat-value">{{ $stats['cooldown'] }}</div>
+    </div>
+    @endif
 </div>
 
 <!-- Add Form -->
@@ -331,11 +361,17 @@
             <tr>
                 <td style="color: #94a3b8; font-weight: 600;">{{ $account->id }}</td>
                 <td>
+                    @php
+                        $accCooldownUntil = !empty($account->cooldown_until) ? \Carbon\Carbon::parse($account->cooldown_until) : null;
+                        $isCoolingDown = !($account->is_available ?? false) && $accCooldownUntil && $accCooldownUntil->isFuture();
+                        $accCooldownIso = $isCoolingDown ? $accCooldownUntil->toIso8601String() : '';
+                    @endphp
                     <div class="acc-username">TK: {{ $account->username }}</div>
                     <div class="acc-password">MK: {{ $account->password }}</div>
                     <div class="acc-btns">
                         <button class="copy-btn" onclick="copyToClipboard('{{ $account->username }}\n{{ $account->password }}')">Copy</button>
                         <a href="{{ route('admin.accounts.edit', $account->id) }}" class="edit-btn">Sửa</a>
+                        <button type="button" class="timer-btn" onclick="openAccountCooldownModal({{ $account->id }}, @js($account->username), @js($accCooldownIso))">⏱️ Hẹn giờ</button>
                     </div>
                 </td>
                 <td>
@@ -363,8 +399,16 @@
                                 ⏱️ {{ $waitingTime }}
                             </div>
                         @endif
+                    @elseif($isCoolingDown)
+                        <span class="status-badge cooldown" data-id="{{ $account->id }}" data-orig-class="cooldown" data-orig-label="⏳ Kẹt PC" onclick="toggleSelect(this)" style="cursor:pointer;" title="Bấm để chọn mở khóa thủ công">⏳ Kẹt PC</span>
+                        <div class="cooldown-countdown status-time" style="color: #7c3aed; font-size: 11.5px;" data-cooldown="{{ $accCooldownUntil->toIso8601String() }}" data-time="{{ $accCooldownUntil->format('H:i') }}">
+                            🔓 Mở {{ $accCooldownUntil->format('H:i') }}
+                        </div>
+                        <div style="font-size: 10.5px; margin-top: 3px; color: {{ ($account->password_changed ?? false) ? '#059669' : '#d97706' }}; font-weight: 600;">
+                            {{ ($account->password_changed ?? false) ? '✅ Đã đổi pass • Đúng giờ tự mở' : '🔑 Chờ đổi pass' }}
+                        </div>
                     @else
-                        <span class="status-badge renting" data-id="{{ $account->id }}" onclick="toggleSelect(this)" style="cursor:pointer;">Đang thuê</span>
+                        <span class="status-badge renting" data-id="{{ $account->id }}" data-orig-class="renting" data-orig-label="Đang thuê" onclick="toggleSelect(this)" style="cursor:pointer;">Đang thuê</span>
                         @if(isset($account->rental_expires_at) && $account->rental_expires_at)
                             @php
                                 $expiresAt = \Carbon\Carbon::parse($account->rental_expires_at);
@@ -483,20 +527,44 @@ function updateIdleTimers() {
 updateIdleTimers();
 setInterval(updateIdleTimers, 1000);
 
+// Real-time PC cooldown timer
+function updateCooldownCountdowns() {
+    document.querySelectorAll('.cooldown-countdown').forEach(el => {
+        const until = new Date(el.dataset.cooldown);
+        const hhmm = el.dataset.time || '';
+        const diff = until - new Date();
+        if (diff <= 0) {
+            el.textContent = '🔓 Đã tới giờ mở (đang đồng bộ...)';
+            return;
+        }
+        const hours = Math.floor(diff / (1000 * 60 * 60));
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+        const remain = hours > 0
+            ? `${hours}h ${String(minutes).padStart(2, '0')}p ${String(seconds).padStart(2, '0')}s`
+            : `${minutes}p ${String(seconds).padStart(2, '0')}s`;
+        el.textContent = `🔓 Mở ${hhmm} (còn ${remain})`;
+    });
+}
+updateCooldownCountdowns();
+setInterval(updateCooldownCountdowns, 1000);
+
 // === Batch Toggle Logic ===
 const selectedIds = new Set();
 
 function toggleSelect(badge) {
     const id = badge.getAttribute('data-id');
+    const origClass = badge.getAttribute('data-orig-class') || 'renting';
+    const origLabel = badge.getAttribute('data-orig-label') || 'Đang thuê';
     if (selectedIds.has(id)) {
         selectedIds.delete(id);
-        badge.classList.add('renting');
+        badge.classList.add(origClass);
         badge.classList.remove('selected');
-        badge.textContent = 'Đang thuê';
+        badge.textContent = origLabel;
         badge.style.background = '';
     } else {
         selectedIds.add(id);
-        badge.classList.remove('renting');
+        badge.classList.remove('renting', 'cooldown');
         badge.classList.add('selected');
         badge.textContent = '✓ Chờ thuê';
         badge.style.background = 'linear-gradient(135deg, #22c55e, #16a34a)';
@@ -536,5 +604,125 @@ function submitBatchToggle() {
 <form action="{{ route('admin.accounts.batch') }}" method="POST" id="batchForm" style="display:none;">
     @csrf
 </form>
+
+<!-- Modal Hẹn Giờ Mở Khóa Kẹt PC (Gọn - Nhập tay giờ/phút giống ThueTaiKhoan) -->
+<div id="accountCooldownModal" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(15,23,42,0.55); align-items:center; justify-content:center; padding:12px;" onclick="if(event.target===this)closeAccountCooldownModal()">
+    <div style="background:#fff; border-radius:12px; width:100%; max-width:330px; padding:16px 18px; box-shadow:0 18px 40px rgba(0,0,0,0.22); border:1px solid #e2e8f0; color:#1e293b;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div>
+                <h3 style="margin:0; font-size:15px; font-weight:800; color:#1e293b;">⏱️ Hẹn giờ mở Kẹt PC</h3>
+                <div id="accCdSubtitle" style="font-size:12px; color:#64748b; margin-top:2px;"></div>
+            </div>
+            <button type="button" onclick="closeAccountCooldownModal()" style="background:none; border:none; font-size:19px; line-height:1; color:#94a3b8; cursor:pointer; padding:0 2px;">&times;</button>
+        </div>
+
+        <form onsubmit="event.preventDefault(); submitAccCooldown(false);" style="margin:0;">
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+                <div style="display:flex; align-items:center; gap:5px; flex:1;">
+                    <input type="number" id="accCdHours" min="0" max="72" value="0" onfocus="this.select()" oninput="syncAccCooldownFromHM()"
+                        style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:14px; font-weight:700; text-align:center; color:#0f172a; background:#fff;">
+                    <span style="font-size:12.5px; font-weight:600; color:#475569;">giờ</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:5px; flex:1;">
+                    <input type="number" id="accCdMinutes" min="0" max="59" value="30" onfocus="this.select()" oninput="syncAccCooldownFromHM()"
+                        style="width:100%; padding:8px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:14px; font-weight:700; text-align:center; color:#0f172a; background:#fff;">
+                    <span style="font-size:12.5px; font-weight:600; color:#475569;">phút</span>
+                </div>
+            </div>
+
+            <div id="accCdPreview" style="font-size:12px; color:#6d28d9; font-weight:600; margin-bottom:14px;"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <button type="button" id="accCdClearBtn" onclick="submitAccCooldown(true)" style="display:none; padding:8px 11px; border-radius:8px; border:1px solid #fecaca; background:#fef2f2; color:#dc2626; font-size:12px; font-weight:700; cursor:pointer;">
+                    🔓 Xóa hẹn
+                </button>
+                <div style="display:flex; gap:6px; margin-left:auto;">
+                    <button type="button" onclick="closeAccountCooldownModal()" style="padding:8px 13px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#475569; font-size:12.5px; font-weight:600; cursor:pointer;">Hủy</button>
+                    <button type="submit" id="accCdSaveBtn" style="padding:8px 16px; border-radius:8px; border:none; background:linear-gradient(135deg,#7c3aed,#6d28d9); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;">Lưu</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let currentCooldownAccId = null;
+
+function openAccountCooldownModal(id, username, currentIso) {
+    currentCooldownAccId = id;
+    document.getElementById('accCdSubtitle').textContent = username + ' (#' + id + ')';
+    const clearBtn = document.getElementById('accCdClearBtn');
+
+    if (currentIso) {
+        const diffMins = Math.max(1, Math.ceil((new Date(currentIso) - new Date()) / 60000));
+        document.getElementById('accCdHours').value = Math.floor(diffMins / 60);
+        document.getElementById('accCdMinutes').value = diffMins % 60;
+        clearBtn.style.display = 'inline-block';
+    } else {
+        document.getElementById('accCdHours').value = 0;
+        document.getElementById('accCdMinutes').value = 30;
+        clearBtn.style.display = 'none';
+    }
+    syncAccCooldownFromHM();
+    document.getElementById('accountCooldownModal').style.display = 'flex';
+    setTimeout(() => {
+        const hInput = document.getElementById('accCdHours');
+        if (hInput) { hInput.focus(); hInput.select(); }
+    }, 30);
+}
+
+function closeAccountCooldownModal() {
+    document.getElementById('accountCooldownModal').style.display = 'none';
+    currentCooldownAccId = null;
+}
+
+function syncAccCooldownFromHM() {
+    const h = Math.max(0, parseInt(document.getElementById('accCdHours').value || '0', 10));
+    const m = Math.max(0, Math.min(59, parseInt(document.getElementById('accCdMinutes').value || '0', 10)));
+    const total = h * 60 + m;
+    const el = document.getElementById('accCdPreview');
+    if (total <= 0) {
+        el.style.color = '#dc2626';
+        el.textContent = '⚠️ Nhập ít nhất 1 phút.';
+        return;
+    }
+    const target = new Date(Date.now() + total * 60000);
+    const hh = String(target.getHours()).padStart(2, '0');
+    const mm = String(target.getMinutes()).padStart(2, '0');
+    el.style.color = '#6d28d9';
+    el.textContent = `🔓 Tự mở lúc ${hh}:${mm} (khi đã đổi pass)`;
+}
+
+async function submitAccCooldown(clearFlag) {
+    if (!currentCooldownAccId) return;
+    const h = Math.max(0, parseInt(document.getElementById('accCdHours').value || '0', 10));
+    const m = Math.max(0, Math.min(59, parseInt(document.getElementById('accCdMinutes').value || '0', 10)));
+    const total = h * 60 + m;
+    if (!clearFlag && total <= 0) {
+        alert('Vui lòng nhập thời gian lớn hơn 0 phút!');
+        return;
+    }
+    const saveBtn = document.getElementById('accCdSaveBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = '...';
+    try {
+        const res = await fetch(`{{ url('/admin/accounts') }}/${currentCooldownAccId}/update`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            },
+            body: JSON.stringify(clearFlag ? { clear_cooldown: true } : { cooldown_minutes_total: total }),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        window.location.reload();
+    } catch (err) {
+        alert('Lỗi lưu hẹn giờ: ' + err.message);
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Lưu';
+    }
+}
+</script>
 
 @endsection

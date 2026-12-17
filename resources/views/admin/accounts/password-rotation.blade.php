@@ -286,7 +286,22 @@ setInterval(() => {
                         <button class="pr-date-save" onclick="saveDate({{ $account->id }})">💾</button>
                         <button class="pr-date-cancel" onclick="hideDateEdit({{ $account->id }})">✖</button>
                     </div>
-                    {{-- Trạng thái rental (expired_at) --}}
+                    {{-- Trạng thái rental / Hẹn giờ Kẹt PC --}}
+                    @php
+                        $cdUntil = !empty($account->cooldown_until) ? \Carbon\Carbon::parse($account->cooldown_until) : null;
+                        $hasFutureCd = $cdUntil && $cdUntil->isFuture();
+                    @endphp
+                    @if($hasFutureCd)
+                        @php
+                            $cdDiffMins = max(1, (int) ceil(now()->diffInSeconds($cdUntil, false) / 60));
+                            $cdH = intdiv($cdDiffMins, 60);
+                            $cdM = $cdDiffMins % 60;
+                            $cdDur = $cdH > 0 ? ($cdM > 0 ? "{$cdH}h {$cdM}p" : "{$cdH}h") : "{$cdM}p";
+                        @endphp
+                        <div style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:rgba(139,92,246,0.16); border:1px solid rgba(139,92,246,0.38); color:#a78bfa; font-size:11px; font-weight:700; margin-bottom:2px;">
+                            ⏳ Kẹt PC → tự mở {{ $cdUntil->format('H:i') }} ({{ $cdDur }})
+                        </div>
+                    @endif
                     @if($account->expired_at)
                         @php $exp = \Carbon\Carbon::parse($account->expired_at); @endphp
                         @if($exp->isPast())
@@ -295,6 +310,8 @@ setInterval(() => {
                             <div class="pr-status pr-status-soon">⏳ Còn {{ $exp->locale('vi')->diffForHumans(now(), true) }}</div>
                         @endif
                         @if($account->order_code)<div class="pr-order-code">{{ $account->order_code }}</div>@endif
+                    @elseif(!$hasFutureCd)
+                        <div class="pr-status pr-status-expired">🔑 Chờ đổi pass</div>
                     @endif
                 </td>
                 <td>
@@ -421,6 +438,13 @@ function markSynced(id, btn) {
             // Update stats counter
             const el = document.getElementById('stat-needs-sync');
             if (el) el.textContent = Math.max(0, parseInt(el.textContent) - 1);
+            if (d.still_cooldown) {
+                const toast = document.createElement('div');
+                toast.textContent = `⏳ Đã đổi pass! Đang kẹt PC → tự mở bán lúc ${d.cooldown_until || ''}`;
+                toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#7c3aed;color:#fff;padding:11px 18px;border-radius:10px;font-weight:700;font-size:12.5px;z-index:9999;box-shadow:0 10px 25px rgba(124,58,237,0.35);';
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 3200);
+            }
         } else {
             btn.classList.remove('loading'); btn.innerHTML = '✅ Đã đổi';
             alert(d.error || 'Lỗi!');

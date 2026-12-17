@@ -329,23 +329,35 @@ class PasswordRotationAgentController extends Controller
             ->orderByDesc('expires_at')
             ->first();
 
+        $cooldownUntil = (\App\Models\Account::supportsCooldown() && ! empty($account->cooldown_until))
+            ? \Carbon\Carbon::parse($account->cooldown_until)
+            : null;
+        $hasActiveCooldown = ! $activeOrder && $cooldownUntil && $cooldownUntil->isFuture();
+
         $updates = [
             'password' => $account->new_password,
             'new_password' => null,
-            // ⛔ KHÔNG đánh dấu password_changed nếu tài khoản đang cho thuê
-            // Nếu có đơn active → giữ password_changed=0 để khách vẫn thấy pass mới
-            'password_changed' => $activeOrder ? 0 : 1,
+            // ⛔ Nếu có đơn active → giữ password_changed=0 để khách vẫn thấy pass mới
+            // Nếu đang hẹn giờ kẹt PC → đặt password_changed=1 để ẩn khỏi Đổi Pass và chờ tới giờ tự mở
+            // Nếu mở bán ngay → reset password_changed=0 cho phiên thuê kế tiếp
+            'password_changed' => $activeOrder ? 0 : ($hasActiveCooldown ? 1 : 0),
             'needs_password_sync' => 0,
             'password_synced_at' => now(),
-            'is_available' => $activeOrder ? 0 : 1,
+            'is_available' => ($activeOrder || $hasActiveCooldown) ? 0 : 1,
         ];
+
+        if (\App\Models\Account::supportsCooldown() && ! $activeOrder && ! $hasActiveCooldown) {
+            $updates['cooldown_until'] = null;
+        }
 
         DB::table('accounts')->where('id', $accountId)->update($updates);
 
         return [
             'message' => $activeOrder
                 ? 'Đã đổi mật khẩu; tài khoản vẫn đang có đơn thuê còn hiệu lực.'
-                : 'Đã đổi mật khẩu và chuyển tài khoản sang chờ thuê.',
+                : ($hasActiveCooldown
+                    ? 'Đã đổi mật khẩu; đang hẹn giờ kẹt PC, tự mở chờ thuê lúc '.$cooldownUntil->format('H:i').'.'
+                    : 'Đã đổi mật khẩu và chuyển tài khoản sang chờ thuê.'),
         ];
     }
 }
