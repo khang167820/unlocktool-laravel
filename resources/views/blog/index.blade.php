@@ -4,35 +4,74 @@
     $blogPage = max(1, (int) request('page', 1));
     $blogCategory = request()->route('category');
     $blogSearch = trim((string) request('search', ''));
+    $blogBaseCanonical = \App\Support\CanonicalUrl::to('/blog');
+    $homeCanonical = rtrim(\App\Support\CanonicalUrl::to('/'), '/');
 
     if ($blogSearch !== '') {
         $blogTitle = 'Kết quả tìm kiếm bài viết | UnlockTool.us';
         $blogDescription = 'Kết quả tìm kiếm trong thư viện hướng dẫn UnlockTool và sửa chữa điện thoại.';
-        $blogCanonical = route('blog.index');
+        $blogCanonical = $blogBaseCanonical;
         $blogRobots = 'noindex, follow';
     } elseif ($blogCategory) {
-        $blogTitle = "Bài Viết {$blogCategory} | UnlockTool.us";
-        $blogDescription = "Hướng dẫn và kiến thức mới nhất về {$blogCategory} dành cho kỹ thuật viên điện thoại.";
-        $blogCanonical = url()->current();
+        $blogTitle = "Bài Viết {$blogCategory} – Hướng Dẫn UnlockTool | UnlockTool.us";
+        $blogDescription = "Tổng hợp hướng dẫn và kinh nghiệm thực chiến về {$blogCategory} dành cho kỹ thuật viên sửa chữa điện thoại.";
+        $blogCanonical = \App\Support\CanonicalUrl::to('/blog/category/' . rawurlencode($blogCategory));
         $blogRobots = 'index, follow, max-image-preview:large';
     } else {
-        $blogTitle = 'Blog UnlockTool – Hướng Dẫn FRP, Flash Và Mở Khóa';
-        $blogDescription = 'Hướng dẫn sử dụng UnlockTool, xóa FRP, flash firmware và xử lý lỗi điện thoại dành cho kỹ thuật viên.';
-        $blogCanonical = route('blog.index');
+        $blogTitle = 'Blog UnlockTool – Hướng Dẫn FRP, Flash Firmware & Mở Khóa';
+        $blogDescription = 'Thư viện hướng dẫn sử dụng UnlockTool, xóa FRP Samsung, Xiaomi, bypass iCloud, cài USB Driver và xử lý lỗi thực chiến cho thợ GSM.';
+        $blogCanonical = $blogBaseCanonical;
         $blogRobots = 'index, follow, max-image-preview:large';
     }
 
     if ($blogPage > 1 && $blogSearch === '') {
         $blogTitle .= " – Trang {$blogPage}";
-        $blogCanonical = url()->current() . '?page=' . $blogPage;
+        $blogCanonical .= '?page=' . $blogPage;
         $blogRobots = 'noindex, follow';
     }
+
+    $breadcrumbItems = [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Trang chủ', 'item' => $homeCanonical],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blog', 'item' => $blogBaseCanonical],
+    ];
+    if ($blogCategory) {
+        $breadcrumbItems[] = [
+            '@type' => 'ListItem',
+            'position' => 3,
+            'name' => $blogCategory,
+            'item' => \App\Support\CanonicalUrl::to('/blog/category/' . rawurlencode($blogCategory)),
+        ];
+    }
+
+    $collectionSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'CollectionPage',
+        '@id' => $blogCanonical . '#collection',
+        'url' => $blogCanonical,
+        'name' => $blogTitle,
+        'description' => $blogDescription,
+        'inLanguage' => 'vi',
+        'isPartOf' => ['@id' => $homeCanonical . '/#website'],
+    ];
+    $breadcrumbSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'BreadcrumbList',
+        'itemListElement' => $breadcrumbItems,
+    ];
+    $jsonLdFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 @endphp
 
 @section('title', $blogTitle)
 @section('meta_description', $blogDescription)
 @section('canonical_url', $blogCanonical)
 @section('robots_meta', $blogRobots)
+
+@section('schema')
+@if($blogSearch === '')
+<script type="application/ld+json">{!! json_encode($collectionSchema, $jsonLdFlags) !!}</script>
+<script type="application/ld+json">{!! json_encode($breadcrumbSchema, $jsonLdFlags) !!}</script>
+@endif
+@endsection
 
 @section('head')
 @if($posts->previousPageUrl())
@@ -114,7 +153,7 @@
             <div class="blog-card-body">
                 <span class="blog-card-cat">{{ $post->category }}</span>
                 <h2 class="blog-card-title">
-                    <a href="{{ route('blog.show', $post->slug) }}">{{ $post->title }}</a>
+                    <a href="{{ route('blog.show', $post->slug) }}">{{ str_ireplace('Thuetaikhoan.net', 'UnlockTool.us', $post->title) }}</a>
                 </h2>
                 <p class="blog-card-excerpt">{{ Str::limit(strip_tags($post->excerpt ?: $post->content), 120) }}</p>
                 <div class="blog-card-meta">

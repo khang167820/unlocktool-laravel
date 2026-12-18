@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BlogPost;
+use App\Support\CanonicalUrl;
 use Carbon\Carbon;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
@@ -16,9 +17,9 @@ class SitemapController extends Controller
     {
         $postsLastModified = $this->postsLastModified();
         $sitemaps = [
-            ['loc' => url('/sitemap-pages.xml'), 'lastmod' => $this->pagesLastModified()],
-            ['loc' => url('/sitemap-posts.xml'), 'lastmod' => $postsLastModified],
-            ['loc' => url('/sitemap-images.xml'), 'lastmod' => $postsLastModified],
+            ['loc' => CanonicalUrl::to('/sitemap-pages.xml'), 'lastmod' => $this->pagesLastModified()],
+            ['loc' => CanonicalUrl::to('/sitemap-posts.xml'), 'lastmod' => $postsLastModified],
+            ['loc' => CanonicalUrl::to('/sitemap-images.xml'), 'lastmod' => $postsLastModified],
         ];
 
         return $this->xmlResponse('sitemaps.index', compact('sitemaps'));
@@ -29,20 +30,38 @@ class SitemapController extends Controller
      */
     public function pages(): Response
     {
+        $aboutLastMod = $this->viewLastModified('pages/about.blade.php');
         $pages = [
             [
-                'loc' => url('/'),
+                'loc' => rtrim(CanonicalUrl::to('/'), '/'),
                 'lastmod' => $this->viewLastModified('welcome.blade.php'),
                 'changefreq' => 'daily',
                 'priority' => '1.0',
             ],
             [
-                'loc' => url('/blog'),
+                'loc' => CanonicalUrl::to('/blog'),
                 'lastmod' => $this->postsLastModified(),
                 'changefreq' => 'daily',
                 'priority' => '0.8',
             ],
+            [
+                'loc' => CanonicalUrl::to('/gioi-thieu'),
+                'lastmod' => $aboutLastMod,
+                'changefreq' => 'monthly',
+                'priority' => '0.7',
+            ],
         ];
+
+        foreach ((array) config('authors.people', []) as $author) {
+            if (! empty($author['slug'])) {
+                $pages[] = [
+                    'loc' => CanonicalUrl::to('/tac-gia/' . $author['slug']),
+                    'lastmod' => $this->viewLastModified('pages/author.blade.php'),
+                    'changefreq' => 'weekly',
+                    'priority' => '0.6',
+                ];
+            }
+        }
 
         return $this->xmlResponse('sitemaps.urls', ['urls' => $pages]);
     }
@@ -65,7 +84,7 @@ class SitemapController extends Controller
             foreach ($posts as $post) {
                 $lastModified = $post->updated_at ?? $post->created_at;
                 $urls[] = [
-                    'loc' => url("/blog/{$post->slug}"),
+                    'loc' => CanonicalUrl::to("/blog/{$post->slug}"),
                     'lastmod' => ($lastModified ?: now())->toW3cString(),
                     'changefreq' => 'weekly',
                     'priority' => $post->is_cornerstone ? '0.9' : '0.7',
@@ -91,11 +110,11 @@ class SitemapController extends Controller
                 }
 
                 $entries[] = [
-                    'loc' => url("/blog/{$post->slug}"),
+                    'loc' => CanonicalUrl::to("/blog/{$post->slug}"),
                     'image_loc' => Str::startsWith($image, ['http://', 'https://'])
                         ? $image
-                        : url($image),
-                    'image_title' => $post->title,
+                        : CanonicalUrl::to($image),
+                    'image_title' => str_ireplace('Thuetaikhoan.net', 'UnlockTool.us', (string) $post->title),
                     'image_caption' => $post->meta_description ?: $post->title,
                 ];
             }

@@ -8,18 +8,69 @@
 @endsection
 
 @section('schema')
+@php
+    $schemaPrices = isset($allPrices) ? collect($allPrices) : collect();
+    $lowPriceVal = $schemaPrices->min(fn ($p) => $p->effective_price ?? $p->price) ?: 8000;
+    $highPriceVal = $schemaPrices->max(fn ($p) => $p->effective_price ?? $p->price) ?: 220000;
+    $offerAvailability = ($availableCount ?? 1) > 0
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock';
+    $validUntil = now()->addMonths(6)->format('Y-m-d');
+
+    $offerItems = $schemaPrices->map(function ($p) use ($offerAvailability, $validUntil) {
+        return [
+            '@type' => 'Offer',
+            'name' => 'Thuê UnlockTool ' . \App\Helpers\OrderHelper::displayPackageName((int) $p->hours),
+            'price' => (string) ($p->effective_price ?? $p->price),
+            'priceCurrency' => 'VND',
+            'availability' => $offerAvailability,
+            'priceValidUntil' => $validUntil,
+            'url' => 'https://unlocktool.us/#account-table',
+        ];
+    })->values()->all();
+
+    $productSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'Product',
+        '@id' => 'https://unlocktool.us/#unlocktool-rental',
+        'name' => 'Thuê Tài Khoản UnlockTool Tự Động 24/7',
+        'description' => 'Dịch vụ cho thuê tài khoản UnlockTool bản quyền giá rẻ từ 8.000đ, giao tự động 15 giây sau thanh toán. Hỗ trợ xóa FRP Samsung, Xiaomi, Oppo, Vivo, bypass iCloud.',
+        'image' => ['https://unlocktool.us/images/og-unlocktool.jpg'],
+        'brand' => ['@type' => 'Brand', 'name' => 'UnlockTool.us'],
+        'offers' => [
+            '@type' => 'AggregateOffer',
+            'url' => 'https://unlocktool.us/#account-table',
+            'lowPrice' => (string) $lowPriceVal,
+            'highPrice' => (string) $highPriceVal,
+            'priceCurrency' => 'VND',
+            'offerCount' => (string) max(1, count($offerItems)),
+            'availability' => $offerAvailability,
+            'offers' => $offerItems,
+        ],
+    ];
+    $jsonLdFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP;
+@endphp
+<script type="application/ld+json">{!! json_encode($productSchema, $jsonLdFlags) !!}</script>
 @verbatim
-<!-- 1. Organization Schema -->
+<!-- 1. Organization Schema (with E-E-A-T Founder Entity) -->
 <script type="application/ld+json">
 {
     "@context": "https://schema.org",
     "@type": "Organization",
     "@id": "https://unlocktool.us/#organization",
     "name": "UnlockTool.us",
-    "alternateName": "Thuê UnlockTool Giá Rẻ",
+    "alternateName": "Thuê UnlockTool Giá Rẻ Tự Động 24/7",
     "url": "https://unlocktool.us",
-    "logo": "https://unlocktool.us/images/logo.jpg",
-    "description": "Hệ thống cho thuê tài khoản UnlockTool tự động 24/7. Giá cạnh tranh, nhận tài khoản ngay sau thanh toán.",
+    "logo": "https://unlocktool.us/images/logo.png",
+    "description": "Hệ thống cho thuê tài khoản UnlockTool tự động 24/7. Giá cạnh tranh từ 8.000đ, nhận tài khoản ngay 15 giây sau thanh toán.",
+    "founder": {
+        "@type": "Person",
+        "@id": "https://unlocktool.us/tac-gia/tran-ke-khang#person",
+        "name": "Trần Kế Khang",
+        "jobTitle": "Founder & Kỹ thuật viên GSM",
+        "url": "https://unlocktool.us/tac-gia/tran-ke-khang",
+        "sameAs": ["https://www.facebook.com/trankekhang07082000/"]
+    },
     "contactPoint": [
         {
             "@type": "ContactPoint",
@@ -37,13 +88,14 @@
         }
     ],
     "sameAs": [
+        "https://thuetaikhoan.com.vn",
         "https://zalo.me/0799161640",
         "https://zalo.me/0777333763"
     ]
 }
 </script>
 
-<!-- 2. WebSite + SearchAction Schema -->
+<!-- 2. WebSite Schema -->
 <script type="application/ld+json">
 {
     "@context": "https://schema.org",
@@ -51,31 +103,9 @@
     "@id": "https://unlocktool.us/#website",
     "name": "UnlockTool.us",
     "url": "https://unlocktool.us",
+    "publisher": {"@id": "https://unlocktool.us/#organization"},
     "description": "Hệ thống cho thuê tài khoản UnlockTool, Griffin, Samsung Tool tự động 24/7",
     "inLanguage": "vi"
-}
-</script>
-
-<!-- 3. Product + AggregateRating Schema -->
-<script type="application/ld+json">
-{
-    "@context": "https://schema.org",
-    "@type": "Product",
-    "@id": "https://unlocktool.us/#unlocktool-rental",
-    "name": "Thuê Tài Khoản UnlockTool",
-    "description": "Dịch vụ cho thuê tài khoản UnlockTool giá rẻ, tự động 24/7. Hỗ trợ FRP Bypass Samsung, Xiaomi, Oppo, Vivo. Nhận tài khoản ngay sau thanh toán.",
-    "image": "https://unlocktool.us/images/og-unlocktool.jpg",
-    "brand": {
-        "@type": "Brand",
-        "name": "UnlockTool.us"
-    },
-    "offers": {
-        "@type": "AggregateOffer",
-        "lowPrice": "8000",
-        "highPrice": "220000",
-        "priceCurrency": "VND",
-        "offerCount": "8"
-    }
 }
 </script>
 
@@ -234,18 +264,18 @@
 <section class="service-strip" id="dich-vu">
     <div class="service-strip-inner">
         <a class="service-card" href="/#account-table"><div class="service-icon"><img src="{{ asset('images/services/unlocktool.webp') }}" alt="Thuê tài khoản UnlockTool giá rẻ" loading="lazy" decoding="async" width="68" height="68"></div><span>UnlockTool</span></a>
-        <a class="service-card" href="https://thuetaikhoan.net/thue-vietmap.php" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/vietmap.webp') }}" alt="Thuê Vietmap Live Pro bản đồ" loading="lazy" decoding="async" width="68" height="68"></div><span>Vietmap Live</span></a>
-        <a class="service-card" href="https://thuetaikhoan.net/thue-tsm.php" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/tsm.webp') }}" alt="Thuê TSM Tool bypass FRP" loading="lazy" decoding="async" width="68" height="68"></div><span>TSM Tool</span></a>
-        <a class="service-card" href="https://thuetaikhoan.net/thue-amt.php" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/amt.webp') }}" alt="Thuê Android Multitool AMT" loading="lazy" decoding="async" width="68" height="68"></div><span>Android Multitool</span></a>
-        <a class="service-card" href="https://thuetaikhoan.net/thue-dft.php" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/dft-pro.webp') }}" alt="Thuê DFT Pro unlock Samsung" loading="lazy" decoding="async" width="68" height="68"></div><span>DFT Pro</span></a>
-        <a class="service-card" href="https://thuetaikhoan.net/thue-samsung-tool.php" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/samsung-tool.webp') }}" alt="Thuê Samsung Tool bypass KG Lock" loading="lazy" decoding="async" width="68" height="68"></div><span>Samsung Tool</span></a>
-        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-eft-pro" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/eft-pro.jpg') }}" alt="Thuê EFT Pro Dongle FRP bypass" loading="lazy" decoding="async" width="68" height="68"></div><span>EFT Pro</span></a>
-        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-sigma-plus" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/sigma-plus.webp') }}" alt="Thuê Sigma Plus unlock điện thoại" loading="lazy" decoding="async" width="68" height="68"></div><span>Sigma Plus</span></a>
-        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-chimera-tool" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/chimera.webp') }}" alt="Thuê Chimera Tool unlock điện thoại" loading="lazy" decoding="async" width="68" height="68"></div><span>Chimera</span></a>
-        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-cheetah-tool" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/cheetah-tool.webp') }}" alt="Thuê Cheetah Tool unlock điện thoại" loading="lazy" decoding="async" width="68" height="68"></div><span>Cheetah Tool</span></a>
-        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-androidwintool" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/androidwintool.webp') }}" alt="Thuê Android Win Tool GSM" loading="lazy" decoding="async" width="68" height="68"></div><span>Android Win Tool</span></a>
-        <a class="service-card" href="https://thuetaikhoan.net/thue-kg-killer.php" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/kg-killer.webp') }}" alt="Thuê KG Killer xóa Knox Guard" loading="lazy" decoding="async" width="68" height="68"></div><span>KG Killer</span></a>
-        <a class="service-card" href="https://thuetaikhoan.net/thue-griffin.php" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/griffin.webp') }}" alt="Thuê tài khoản Griffin Unlocker" loading="lazy" decoding="async" width="68" height="68"></div><span>Griffin</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-vietmap" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/vietmap.webp') }}" alt="Thuê Vietmap Live Pro bản đồ" loading="lazy" decoding="async" width="68" height="68"></div><span>Vietmap Live</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-tsm" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/tsm.webp') }}" alt="Thuê TSM Tool bypass FRP" loading="lazy" decoding="async" width="68" height="68"></div><span>TSM Tool</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-amt" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/amt.webp') }}" alt="Thuê Android Multitool AMT" loading="lazy" decoding="async" width="68" height="68"></div><span>Android Multitool</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-dft" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/dft-pro.webp') }}" alt="Thuê DFT Pro unlock Samsung" loading="lazy" decoding="async" width="68" height="68"></div><span>DFT Pro</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-samsung-tool" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/samsung-tool.webp') }}" alt="Thuê Samsung Tool bypass KG Lock" loading="lazy" decoding="async" width="68" height="68"></div><span>Samsung Tool</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-eft-pro" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/eft-pro.webp') }}" alt="Thuê EFT Pro Dongle FRP bypass" loading="lazy" decoding="async" width="68" height="68"></div><span>EFT Pro</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-sigma-plus" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/sigma-plus.webp') }}" alt="Thuê Sigma Plus unlock điện thoại" loading="lazy" decoding="async" width="68" height="68"></div><span>Sigma Plus</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-chimera-tool" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/chimera.webp') }}" alt="Thuê Chimera Tool unlock điện thoại" loading="lazy" decoding="async" width="68" height="68"></div><span>Chimera</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-cheetah-tool" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/cheetah-tool.webp') }}" alt="Thuê Cheetah Tool unlock điện thoại" loading="lazy" decoding="async" width="68" height="68"></div><span>Cheetah Tool</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-androidwintool" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/androidwintool.webp') }}" alt="Thuê Android Win Tool GSM" loading="lazy" decoding="async" width="68" height="68"></div><span>Android Win Tool</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-kg-killer" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/kg-killer.webp') }}" alt="Thuê KG Killer xóa Knox Guard" loading="lazy" decoding="async" width="68" height="68"></div><span>KG Killer</span></a>
+        <a class="service-card" href="https://thuetaikhoan.com.vn/thue-griffin" target="_blank" rel="noopener"><div class="service-icon"><img src="{{ asset('images/services/griffin.webp') }}" alt="Thuê tài khoản Griffin Unlocker" loading="lazy" decoding="async" width="68" height="68"></div><span>Griffin</span></a>
         <a class="service-card" href="https://thuetaikhoan.com.vn/thue-hydra-tool" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/hydra-tool.webp') }}" alt="Thuê Hydra Tool unlock điện thoại" loading="lazy" decoding="async" width="68" height="68"></div><span>Hydra Tool</span></a>
         <a class="service-card" href="https://thuetaikhoan.com.vn/thue-pandora-tool" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/pandora-tool.webp') }}" alt="Thuê Pandora Tool Z3X MTK SPD" loading="lazy" decoding="async" width="68" height="68"></div><span>Pandora</span></a>
         <a class="service-card" href="https://thuetaikhoan.com.vn/thue-z3x-samsung-tool" target="_blank"><div class="service-icon"><img src="{{ asset('images/services/z3x-samsung-tool.webp') }}" alt="Thuê Z3X Samsung Tool PRO" loading="lazy" decoding="async" width="68" height="68"></div><span>Z3X Samsung</span></a>
@@ -276,37 +306,38 @@
                 @php
                     $timeInfo = null;
                     $isExpired = false;
-                    if(!$row->is_available && $row->latest_order) {
-                        $expiresAt = $row->latest_order->expires_at;
-                        if($expiresAt) {
-                            $isExpired = $expiresAt->isPast();
-                            $timeInfo = [
-                                'expired' => $isExpired,
-                                'timestamp' => $expiresAt->timestamp,
-                                'text' => $isExpired ? '⏳ Đang xử lý...' : $expiresAt->diffForHumans()
-                            ];
-                        }
+                    $isRowRentable = $row->is_available
+                        && empty($row->note)
+                        && (empty($row->cooldown_until) || \Carbon\Carbon::parse($row->cooldown_until)->isPast());
+                    if(!$isRowRentable && !empty($row->active_expires_at)) {
+                        $expiresAt = \Carbon\Carbon::parse($row->active_expires_at);
+                        $isExpired = $expiresAt->isPast();
+                        $timeInfo = [
+                            'expired' => $isExpired,
+                            'timestamp' => $expiresAt->timestamp,
+                            'text' => $isExpired ? '⏳ Đang xử lý...' : $expiresAt->diffForHumans()
+                        ];
                     }
                 @endphp
                 <tr>
                     <td>{{ $row->id }}</td>
                     <td>{{ $row->type ?? 'Unlocktool' }}</td>
                     <td>
-                        @if($row->is_available)
+                        @if($isRowRentable)
                             <button type="button" class="btn btn-primary btn-sm btn-blink" data-toggle="modal" data-target="#rentModal" data-account-id="{{ $row->id }}">Thuê ngay</button>
                         @else
                             <button class="btn btn-secondary btn-sm" disabled>Đang thuê</button>
                         @endif
                     </td>
                     <td>
-                        <span class="badge badge-{{ $row->is_available ? 'success' : 'danger' }}">
-                            {{ $row->is_available ? 'Chờ thuê' : 'Đang thuê' }}
+                        <span class="badge badge-{{ $isRowRentable ? 'success' : 'danger' }}">
+                            {{ $isRowRentable ? 'Chờ thuê' : 'Đang thuê' }}
                         </span>
                     </td>
                     <td>{{ \App\Helpers\OrderHelper::mask($row->username) }}</td>
                     <td>{{ $isExpired ? str_repeat('*', strlen($row->password)) : \App\Helpers\OrderHelper::mask($row->password) }}</td>
                     <td>
-                        @if($row->is_available)
+                        @if($isRowRentable)
                             <span class="text-muted">—</span>
                         @elseif($timeInfo && !$timeInfo['expired'])
                             <span data-expire="{{ $timeInfo['timestamp'] }}">{{ $timeInfo['text'] }}</span>
@@ -448,6 +479,50 @@
         <p style="margin-bottom:0;text-align:center;">
             <a href="/#account-table" style="display:inline-flex;align-items:center;gap:8px;padding:12px 28px;background:linear-gradient(135deg,#43a047,#388e3c);color:#fff;border-radius:9999px;font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 4px 16px rgba(67,160,71,.3);transition:all .25s;"><i class="fas fa-unlock-alt"></i> Thuê UnlockTool Ngay — Từ 8.000đ</a>
         </p>
+    </div>
+</section>
+
+{{-- ===== TOPIC CLUSTER: CẨM NANG & HƯỚNG DẪN UNLOCKTOOL (INTERNAL LINKING HUB) ===== --}}
+<section class="seo-section" id="cam-nang-unlocktool" style="background:#f8fafc;border-top:1px solid #e2e8f0;">
+    <h2 class="seo-section-title">Cẩm Nang &amp; Hướng Dẫn Sử Dụng UnlockTool Toàn Diện</h2>
+    <p class="seo-section-subtitle">Tài liệu kỹ thuật thực chiến do đội ngũ kỹ thuật viên GSM biên soạn — cài đặt chuẩn trước khi thuê để làm máy nhanh nhất</p>
+
+    <div style="max-width:1160px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+        <a href="{{ url('/blog/tai-unlocktool') }}" style="display:block;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:12px;padding:18px 20px;text-decoration:none;box-shadow:0 2px 8px rgba(15,23,42,.04);">
+            <div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">📥 BƯỚC CHUẨN BỊ 1</div>
+            <h3 style="font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:6px;line-height:1.4;">Tải UnlockTool Phiên Bản Mới Nhất Chính Thức</h3>
+            <p style="font-size:13.5px;color:#64748b;margin:0;line-height:1.55;">Link tải tốc độ cao từ máy chủ chính thức và cách tắt cảnh báo Windows Defender an toàn.</p>
+        </a>
+        <a href="{{ url('/blog/cai-driver-unlocktool') }}" style="display:block;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #059669;border-radius:12px;padding:18px 20px;text-decoration:none;box-shadow:0 2px 8px rgba(15,23,42,.04);">
+            <div style="font-size:12px;font-weight:700;color:#059669;margin-bottom:6px;">🔌 BƯỚC CHUẨN BỊ 2</div>
+            <h3 style="font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:6px;line-height:1.4;">Cài Đặt Full USB Driver Samsung, Qualcomm 9008, MTK</h3>
+            <p style="font-size:13.5px;color:#64748b;margin:0;line-height:1.55;">Bộ Driver chuẩn cho EDL Mode, BROM MediaTek, Apple Ramdisk &amp; ADB Fastboot trên Windows 10/11.</p>
+        </a>
+        <a href="{{ url('/blog/unlocktool-full-guide') }}" style="display:block;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #d97706;border-radius:12px;padding:18px 20px;text-decoration:none;box-shadow:0 2px 8px rgba(15,23,42,.04);">
+            <div style="font-size:12px;font-weight:700;color:#d97706;margin-bottom:6px;">📘 CẨM NANG A–Z</div>
+            <h3 style="font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:6px;line-height:1.4;">Hướng Dẫn Sử Dụng UnlockTool Chi Tiết Từng Tab</h3>
+            <p style="font-size:13.5px;color:#64748b;margin:0;line-height:1.55;">Làm chủ các tab Samsung, Xiaomi, OPPO, Vivo, Apple và quy trình thao tác chuẩn cho thợ mới.</p>
+        </a>
+        <a href="{{ url('/blog/samsung-frp-full-model') }}" style="display:block;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #7c3aed;border-radius:12px;padding:18px 20px;text-decoration:none;box-shadow:0 2px 8px rgba(15,23,42,.04);">
+            <div style="font-size:12px;font-weight:700;color:#7c3aed;margin-bottom:6px;">📱 SAMSUNG FRP</div>
+            <h3 style="font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:6px;line-height:1.4;">Xóa Tài Khoản Google (FRP) Samsung Full Model</h3>
+            <p style="font-size:13.5px;color:#64748b;margin:0;line-height:1.55;">Tổng hợp phương pháp xóa FRP Galaxy A, S, M Android 13–15 qua MTP, Odin, EDL và Test Point.</p>
+        </a>
+        <a href="{{ url('/blog/xiaomi-full-model') }}" style="display:block;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #ea580c;border-radius:12px;padding:18px 20px;text-decoration:none;box-shadow:0 2px 8px rgba(15,23,42,.04);">
+            <div style="font-size:12px;font-weight:700;color:#ea580c;margin-bottom:6px;">🔓 XIAOMI / HYPEROS</div>
+            <h3 style="font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:6px;line-height:1.4;">Xóa Mi Account &amp; FRP Xiaomi, Redmi, POCO</h3>
+            <p style="font-size:13.5px;color:#64748b;margin:0;line-height:1.55;">Hướng dẫn Sideload Mi Assistant, BROM và EDL cho MIUI / HyperOS chi tiết theo dòng chip.</p>
+        </a>
+        <a href="{{ url('/blog/loi-unlocktool') }}" style="display:block;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #dc2626;border-radius:12px;padding:18px 20px;text-decoration:none;box-shadow:0 2px 8px rgba(15,23,42,.04);">
+            <div style="font-size:12px;font-weight:700;color:#dc2626;margin-bottom:6px;">🛠️ XỬ LÝ SỰ CỐ</div>
+            <h3 style="font-size:1rem;font-weight:800;color:#0f172a;margin-bottom:6px;line-height:1.4;">Lỗi UnlockTool Thường Gặp &amp; Cách Khắc Phục</h3>
+            <p style="font-size:13.5px;color:#64748b;margin:0;line-height:1.55;">Cách xử lý lỗi Binded PC 6 tiếng, máy tính không nhận cổng COM 9008/BROM và lỗi kết nối server.</p>
+        </a>
+    </div>
+
+    <div style="text-align:center;margin-top:24px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+        <a href="{{ route('blog.index') }}" style="display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border-radius:999px;background:#fff;border:1.5px solid #cbd5e1;color:#0f172a;font-weight:700;font-size:13.5px;text-decoration:none;">📚 Xem tất cả bài hướng dẫn →</a>
+        <a href="{{ route('pages.about') }}" style="display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border-radius:999px;background:#eff6ff;border:1.5px solid #bfdbfe;color:#1d4ed8;font-weight:700;font-size:13.5px;text-decoration:none;">🛡️ Đội ngũ kỹ thuật &amp; Chính sách bảo hành</a>
     </div>
 </section>
 

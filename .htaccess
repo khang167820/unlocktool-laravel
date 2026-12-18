@@ -6,6 +6,11 @@
     RewriteCond %{THE_REQUEST} \s/+public(?:/index\.php|/)?(?:[?\s]) [NC]
     RewriteRule ^public(?:/index\.php|/)?$ https://unlocktool.us/ [R=301,L]
 
+    # Canonicalize public SEO/content routes accessed under /public/... (preserve admin/system/API/static assets)
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+    RewriteCond %{THE_REQUEST} \s/+public/(?!admin(?:/|$)|api(?:/|$)|webhook(?:/|$)|cron(?:/|$)|cc-unlock2026|migrate-unlock2026|fix-|css/|js/|images/|favicon\.ico|robots\.txt)([^\s?]*) [NC]
+    RewriteRule ^public/(.+)$ https://unlocktool.us/$1 [R=301,L]
+
     RewriteCond %{THE_REQUEST} \s/+index\.php(?:[?\s]) [NC]
     RewriteRule ^index\.php$ https://unlocktool.us/ [R=301,L]
 

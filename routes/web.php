@@ -13,8 +13,10 @@ use Illuminate\Support\Facades\Route;
 
 // === Public Routes ===
 
-// Homepage
+// Homepage & Brand E-E-A-T Pages
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/gioi-thieu', [\App\Http\Controllers\LandingPageController::class, 'about'])->name('pages.about');
+Route::get('/tac-gia/{slug}', [\App\Http\Controllers\LandingPageController::class, 'author'])->name('pages.author');
 
 // Checkout flow
 Route::post('/checkout', [CheckoutController::class, 'show'])->name('checkout.show');

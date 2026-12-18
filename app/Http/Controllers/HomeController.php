@@ -45,8 +45,23 @@ class HomeController extends Controller
         ->limit(100)
         ->get();
 
-        // Count available accounts
-        $availableCount = Account::where('is_available', 1)->count();
+        // Count genuinely available accounts (excluding notes & active PC cooldowns)
+        $availableCount = Account::available()->count();
+
+        // Featured Topic Cluster guides for internal linking from Homepage
+        $featuredGuides = collect();
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('blog_posts')) {
+                $featuredGuides = \App\Models\BlogPost::published()
+                    ->indexable()
+                    ->orderByDesc('is_cornerstone')
+                    ->orderByDesc('views')
+                    ->limit(6)
+                    ->get(['title', 'slug', 'category', 'excerpt', 'views']);
+            }
+        } catch (\Throwable) {
+            $featuredGuides = collect();
+        }
 
         // Recent orders (by IP, last 30 days)
         $userIp = OrderHelper::getClientIP();
@@ -58,7 +73,7 @@ class HomeController extends Controller
             ->get();
 
         return view('welcome', compact(
-            'allPrices', 'accounts', 'availableCount', 'recentOrders'
+            'allPrices', 'accounts', 'availableCount', 'recentOrders', 'featuredGuides'
         ));
     }
 }

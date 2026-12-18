@@ -1,53 +1,85 @@
 @extends('layouts.app')
 
 @php
-    $postCanonical = $post->canonical_url ?: url()->current();
-    if (!\Illuminate\Support\Str::startsWith($postCanonical, ['http://', 'https://'])) {
-        $postCanonical = url($postCanonical);
-    }
+    $authorProfile = $authorProfile ?? \App\Http\Controllers\LandingPageController::resolveAuthor($post->author ?? null);
+    $authorName = $authorProfile['name'] ?? 'Trần Kế Khang';
+    $authorJob = $authorProfile['job_title'] ?? 'Founder & Kỹ thuật viên GSM';
+    $authorSlug = $authorProfile['slug'] ?? 'tran-ke-khang';
+    $authorUrl = \App\Support\CanonicalUrl::to('/tac-gia/' . $authorSlug);
+    $authorSameAs = !empty($authorProfile['facebook']) ? [$authorProfile['facebook']] : [];
+
+    $homeCanonical = rtrim(\App\Support\CanonicalUrl::to('/'), '/');
+    $postCanonical = $post->canonical_url
+        ? \App\Support\CanonicalUrl::to($post->canonical_url)
+        : \App\Support\CanonicalUrl::to('/blog/' . $post->slug);
 
     $postOgImage = $post->og_image ?: $post->image ?: asset('images/og-unlocktool.jpg');
     if (!\Illuminate\Support\Str::startsWith($postOgImage, ['http://', 'https://'])) {
-        $postOgImage = url($postOgImage);
+        $postOgImage = \App\Support\CanonicalUrl::to($postOgImage);
     }
 
-    $articleSchema = [
+    $decodeText = static fn ($val): string => html_entity_decode(html_entity_decode((string) $val, ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+    $plainBody = trim(strip_tags((string) $post->content));
+    $wordCount = max(1, count(preg_split('/\s+/u', $plainBody, -1, PREG_SPLIT_NO_EMPTY) ?: []));
+
+    $publishedCarbon = \Carbon\Carbon::parse($post->created_at ?: now());
+    $modifiedCarbon = $post->updated_at ? \Carbon\Carbon::parse($post->updated_at) : $publishedCarbon;
+    if ($modifiedCarbon->lt($publishedCarbon)) {
+        $modifiedCarbon = $publishedCarbon;
+    }
+
+    $articleSchema = array_filter([
         '@context' => 'https://schema.org',
-        '@type' => 'Article',
+        '@type' => 'BlogPosting',
         '@id' => $postCanonical . '#article',
-        'headline' => $post->meta_title ?: $post->title,
-        'description' => $post->meta_description ?: Str::limit(strip_tags($post->content), 160),
+        'headline' => $decodeText($post->meta_title ?: $post->title),
+        'description' => $decodeText($post->meta_description ?: Str::limit($plainBody, 160)),
         'image' => [$postOgImage],
-        'author' => [
+        'articleSection' => $post->category ?: 'Hướng dẫn UnlockTool',
+        'wordCount' => $wordCount,
+        'author' => array_filter([
             '@type' => 'Person',
-            'name' => $post->author ?: 'Đội ngũ UnlockTool.us',
-        ],
+            '@id' => $authorUrl . '#person',
+            'name' => $decodeText($authorName),
+            'jobTitle' => $decodeText($authorJob),
+            'url' => $authorUrl,
+            'sameAs' => $authorSameAs ?: null,
+            'worksFor' => ['@id' => $homeCanonical . '/#organization'],
+        ]),
         'publisher' => [
             '@type' => 'Organization',
-            '@id' => url('/') . '/#organization',
+            '@id' => $homeCanonical . '/#organization',
             'name' => 'UnlockTool.us',
+            'url' => $homeCanonical . '/',
             'logo' => [
                 '@type' => 'ImageObject',
-                'url' => asset('images/logo.jpg'),
+                'url' => $homeCanonical . '/images/logo.png',
             ],
         ],
-        'datePublished' => \Carbon\Carbon::parse($post->created_at)->toIso8601String(),
-        'dateModified' => \Carbon\Carbon::parse($post->updated_at)->toIso8601String(),
+        'datePublished' => $publishedCarbon->toIso8601String(),
+        'dateModified' => $modifiedCarbon->toIso8601String(),
         'mainEntityOfPage' => [
             '@type' => 'WebPage',
             '@id' => $postCanonical,
         ],
         'inLanguage' => 'vi',
-    ];
+        'aggregateRating' => ($ratingCount > 0 && $ratingAvg > 0) ? [
+            '@type' => 'AggregateRating',
+            'ratingValue' => (string) $ratingAvg,
+            'ratingCount' => (int) $ratingCount,
+            'bestRating' => '5',
+            'worstRating' => '1',
+        ] : null,
+    ]);
 
     $breadcrumbSchema = [
         '@context' => 'https://schema.org',
         '@type' => 'BreadcrumbList',
         'itemListElement' => [
-            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Trang chủ', 'item' => url('/')],
-            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blog', 'item' => route('blog.index')],
-            ['@type' => 'ListItem', 'position' => 3, 'name' => $post->category, 'item' => route('blog.category', $post->category)],
-            ['@type' => 'ListItem', 'position' => 4, 'name' => $post->title, 'item' => $postCanonical],
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Trang chủ', 'item' => $homeCanonical],
+            ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blog', 'item' => \App\Support\CanonicalUrl::to('/blog')],
+            ['@type' => 'ListItem', 'position' => 3, 'name' => $post->category, 'item' => \App\Support\CanonicalUrl::to('/blog/category/' . rawurlencode((string) $post->category))],
+            ['@type' => 'ListItem', 'position' => 4, 'name' => $decodeText($post->title), 'item' => $postCanonical],
         ],
     ];
 
@@ -55,7 +87,7 @@
 @endphp
 
 @section('title', $post->meta_title ?: $post->title)
-@section('meta_description', $post->meta_description ?: Str::limit(strip_tags($post->content), 160))
+@section('meta_description', $post->meta_description ?: Str::limit($plainBody, 160))
 @section('canonical_url', $postCanonical)
 @section('og_image', $postOgImage)
 @section('og_type', 'article')
@@ -64,18 +96,23 @@
 @endif
 
 @section('head')
-<meta property="article:published_time" content="{{ \Carbon\Carbon::parse($post->created_at)->toIso8601String() }}">
-<meta property="article:modified_time" content="{{ \Carbon\Carbon::parse($post->updated_at)->toIso8601String() }}">
+<meta property="article:published_time" content="{{ $publishedCarbon->toIso8601String() }}">
+<meta property="article:modified_time" content="{{ $modifiedCarbon->toIso8601String() }}">
+<meta property="article:author" content="{{ $authorName }}">
+<meta property="article:section" content="{{ $post->category }}">
 @endsection
 
 @section('schema')
 <script type="application/ld+json">{!! json_encode($articleSchema, $jsonLdFlags) !!}</script>
 <script type="application/ld+json">{!! json_encode($breadcrumbSchema, $jsonLdFlags) !!}</script>
-@if(isset($faqSchema))
+@if(!empty($faqSchema))
 <script type="application/ld+json">{!! $faqSchema !!}</script>
 @endif
-@if(isset($howToSchema))
+@if(!empty($howToSchema))
 <script type="application/ld+json">{!! $howToSchema !!}</script>
+@endif
+@if(!empty($videoSchema))
+<script type="application/ld+json">{!! is_string($videoSchema) ? $videoSchema : json_encode($videoSchema, $jsonLdFlags) !!}</script>
 @endif
 @stop
 
@@ -173,6 +210,89 @@
 .popular-views { font-size: 11px; color: #94a3b8; margin-top: 2px; }
 .popular-post:hover .popular-title { color: #3b82f6; }
 
+/* E-E-A-T Author Bio & Embedded Legacy Blocks */
+.blog-author-bio {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px;
+    margin: 30px 0 12px;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+.blog-author-bio > img {
+    width: 56px !important;
+    height: 56px !important;
+    border-radius: 50% !important;
+    object-fit: cover;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: 2px solid #bfdbfe;
+    flex-shrink: 0;
+}
+.blog-author-bio-heading {
+    margin: 0 0 6px !important;
+    font-size: 15px !important;
+    font-weight: 700;
+    color: #0f172a !important;
+    line-height: 1.4 !important;
+}
+.blog-author-bio-heading a { color: #1d4ed8; text-decoration: none; font-weight: 800; }
+.blog-author-bio-role {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #dbeafe;
+    color: #1e40af;
+    border-radius: 999px;
+}
+.blog-author-bio-desc {
+    margin: 0 !important;
+    font-size: 14px !important;
+    color: #475569 !important;
+    line-height: 1.65 !important;
+}
+.blog-article .faq-section { margin: 24px 0; }
+.blog-article .faq-item {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    background: #f8fafc;
+}
+.blog-article .faq-question {
+    padding: 14px 18px;
+    font-weight: 700;
+    color: #0f172a;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+.blog-article .faq-answer {
+    padding: 0 18px 14px;
+    color: #475569;
+    font-size: 15px;
+    line-height: 1.75;
+}
+.blog-article .download-btn, .blog-article .rent-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 22px;
+    border-radius: 999px;
+    font-weight: 700;
+    text-decoration: none !important;
+    margin: 6px;
+    color: #fff !important;
+}
+.blog-article .download-btn { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+.blog-article .rent-btn { background: linear-gradient(135deg, #16a34a, #15803d); }
+
 @media (max-width: 768px) { .blog-post-title { font-size: 1.5rem; } .blog-article { padding: 20px; } .post-nav { grid-template-columns: 1fr; } .blog-article h2 { font-size: 1.25rem; padding: 14px 16px; } }
 </style>
 
@@ -184,10 +304,10 @@
         <span class="blog-post-category">{{ $post->category }}</span>
         <h1 class="blog-post-title">{{ $post->title }}</h1>
         <div class="blog-post-meta">
-            <span>📅 <time datetime="{{ \Carbon\Carbon::parse($post->created_at)->toIso8601String() }}">{{ \Carbon\Carbon::parse($post->created_at)->format('d/m/Y') }}</time></span>
-            <span>✍️ {{ $post->author }}</span>
+            <span>📅 <time datetime="{{ $publishedCarbon->toIso8601String() }}">{{ $publishedCarbon->format('d/m/Y') }}</time></span>
+            <span>✍️ <a href="{{ $authorUrl }}" style="color:#fff;text-decoration:underline;font-weight:700;">{{ $authorName }}</a></span>
             <span>👁 {{ number_format($post->views) }} lượt xem</span>
-            @php $readingTime = max(1, ceil(str_word_count(strip_tags($post->content)) / 200)); @endphp
+            @php $readingTime = max(1, (int) ceil($wordCount / 200)); @endphp
             <span>⏱️ {{ $readingTime }} phút đọc</span>
         </div>
     </div>
@@ -210,6 +330,10 @@
             @endif
             
             {!! $post->content !!}
+
+            @unless(preg_match('/class=["\'][^"\']*\b(blog-author-bio|seo-author-box|author-box)\b/i', (string) $post->content))
+                @include('blog.partials.author-bio', ['authorProfile' => $authorProfile])
+            @endunless
             
             <!-- Rating Widget -->
             <div class="rating-widget" id="rating-widget">
@@ -257,9 +381,25 @@
         <!-- Sidebar -->
         <aside class="blog-sidebar">
             <div class="sidebar-box" style="background: linear-gradient(135deg, #f97316, #ea580c); color: #fff;">
-                <h3 style="font-size: 1.1rem; margin-bottom: 10px;">🔓 Thuê UnlockTool</h3>
-                <p style="font-size: 14px; opacity: 0.9; margin-bottom: 16px;">Chỉ từ 10.000đ — Nhận tài khoản tự động ngay!</p>
-                <a href="/" style="display: block; background: #fff; color: #ea580c; padding: 12px; text-align: center; border-radius: 10px; font-weight: 700; text-decoration: none;">Xem dịch vụ →</a>
+                <h3 style="font-size: 1.1rem; margin-bottom: 10px;">🔓 Thuê UnlockTool Tự Động</h3>
+                <p style="font-size: 14px; opacity: 0.92; margin-bottom: 16px;">Chỉ từ 8.000đ / 6 giờ — Thanh toán VietQR nhận tài khoản ngay sau 15 giây!</p>
+                <a href="{{ url('/#account-table') }}" style="display: block; background: #fff; color: #ea580c; padding: 12px; text-align: center; border-radius: 10px; font-weight: 700; text-decoration: none;">Thuê tài khoản ngay →</a>
+            </div>
+
+            <div class="sidebar-box">
+                <h3 class="sidebar-title">📌 Tài liệu cần thiết</h3>
+                <a href="{{ url('/blog/tai-unlocktool') }}" class="related-post">
+                    <div class="related-post-img">📥</div>
+                    <div class="related-post-title">Tải UnlockTool bản mới nhất chính thức</div>
+                </a>
+                <a href="{{ url('/blog/cai-driver-unlocktool') }}" class="related-post">
+                    <div class="related-post-img">🔌</div>
+                    <div class="related-post-title">Cài đặt Full USB Driver Samsung, Qualcomm, MTK</div>
+                </a>
+                <a href="{{ url('/blog/loi-unlocktool') }}" class="related-post">
+                    <div class="related-post-img">🛠️</div>
+                    <div class="related-post-title">Cách khắc phục lỗi UnlockTool thường gặp</div>
+                </a>
             </div>
             
             @if($relatedPosts->isNotEmpty())

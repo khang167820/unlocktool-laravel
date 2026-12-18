@@ -2276,25 +2276,47 @@ class SeoAnalyzerService
                 ->select('title', 'slug', 'focus_keyword')
                 ->get();
             
+            $protected = [];
+            $maskedHtml = preg_replace_callback(
+                '~<(h[1-6]|a|code|pre|script|style)\b[^>]*>.*?</\1>~isu',
+                function (array $m) use (&$protected): string {
+                    $token = '%%SEO_MASK_' . count($protected) . '%%';
+                    $protected[$token] = $m[0];
+
+                    return $token;
+                },
+                $html
+            ) ?? $html;
+
             $linksInserted = 0;
-            
+
             foreach ($posts as $post) {
-                if ($linksInserted >= $maxLinks) break;
-                
-                $keyword = $post->focus_keyword;
-                if (mb_strlen($keyword) < 4) continue;
-                
-                // Check if keyword appears in content and is NOT already linked
-                $pattern = '/(?<!["\'>])(' . preg_quote($keyword, '/') . ')(?![^<]*>)(?![^<]*<\/a>)/iu';
-                
-                if (preg_match($pattern, $html)) {
-                    $url = url('/blog/' . $post->slug);
-                    $replacement = '<a href="' . $url . '" title="' . htmlspecialchars($post->title) . '">${1}</a>';
-                    
-                    // Replace only the first occurrence
-                    $html = preg_replace($pattern, $replacement, $html, 1);
+                if ($linksInserted >= $maxLinks) {
+                    break;
+                }
+
+                $keyword = trim((string) $post->focus_keyword);
+                if (mb_strlen($keyword) < 4) {
+                    continue;
+                }
+
+                // Match keyword in body text outside HTML tag attributes
+                $pattern = '/(?<!["\'>\/])(' . preg_quote($keyword, '/') . ')(?![^<]*>)/iu';
+
+                if (preg_match($pattern, $maskedHtml)) {
+                    $url = \App\Support\CanonicalUrl::to('/blog/' . $post->slug);
+                    $cleanTitle = str_ireplace('Thuetaikhoan.net', 'UnlockTool.us', (string) $post->title);
+                    $replacement = '<a href="' . $url . '" title="' . htmlspecialchars($cleanTitle, ENT_QUOTES, 'UTF-8') . '">${1}</a>';
+
+                    $maskedHtml = preg_replace($pattern, $replacement, $maskedHtml, 1) ?? $maskedHtml;
                     $linksInserted++;
                 }
+            }
+
+            if ($protected !== []) {
+                $html = strtr($maskedHtml, $protected);
+            } else {
+                $html = $maskedHtml;
             }
         } catch (\Exception $e) {
             // Silently fail
@@ -2366,8 +2388,16 @@ class SeoAnalyzerService
      */
     public function normalizeLegacyBlogLinks(string $html): string
     {
-        return preg_replace_callback(
-            '~href=([\"\'])(?:\./)?(?:(\d+)-)?([a-z0-9-]+)\.php(?:#[^\"\']*)?\1~iu',
+        // 1. Canonicalize www.unlocktool.us / http://unlocktool.us → https://unlocktool.us
+        $html = preg_replace(
+            '~href=([\"\'])https?://(?:www\.)?unlocktool\.us(?=/|[\"\'])~iu',
+            'href=$1https://unlocktool.us',
+            $html
+        ) ?? $html;
+
+        // 2. Convert legacy relative or /articles/*.php links straight to final canonical slug
+        $html = preg_replace_callback(
+            '~href=([\"\'])(?:https://unlocktool\.us)?(?:/articles/|\./)?(?:(\d+)-)?([a-z0-9-]+)\.php(?:#[^\"\']*)?\1~iu',
             function (array $match) {
                 $slug = Str::slug($match[3]);
                 $target = $slug === 'index'
@@ -2378,6 +2408,24 @@ class SeoAnalyzerService
             },
             $html
         ) ?? $html;
+
+        // 3. Rewrite internal links pointing to consolidated blog slugs directly to canonical targets
+        $redirects = (array) config('seo.blog_redirects', []);
+        if ($redirects !== []) {
+            $html = preg_replace_callback(
+                '~href=([\"\'])(?:https://unlocktool\.us)?/blog/([a-z0-9-]+)(#[^\"\']*)?\1~iu',
+                function (array $match) use ($redirects) {
+                    $slug = strtolower($match[2]);
+                    $anchor = $match[3] ?? '';
+                    $target = $redirects[$slug] ?? ("/blog/{$match[2]}");
+
+                    return 'href=' . $match[1] . $target . $anchor . $match[1];
+                },
+                $html
+            ) ?? $html;
+        }
+
+        return $html;
     }
 
     /**

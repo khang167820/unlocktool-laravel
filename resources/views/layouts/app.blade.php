@@ -10,12 +10,14 @@
     <meta name="twitter:title" content="@yield('title', 'Thuê Tài Khoản UnlockTool Từ 8K – Tự Động 24/7')">
     <meta name="twitter:description" content="@yield('meta_description', 'Thuê tài khoản UnlockTool giá rẻ từ 8.000đ. Hệ thống tự động 24/7.')">
     <meta name="twitter:image" content="@yield('og_image', asset('images/og-unlocktool.jpg'))">
-    <link rel="canonical" href="@yield('canonical_url', url()->current())">
+    <link rel="canonical" href="@yield('canonical_url', \App\Support\CanonicalUrl::current())">
     <meta property="og:type" content="@yield('og_type', 'website')">
-    <meta property="og:url" content="@yield('canonical_url', url()->current())">
+    <meta property="og:url" content="@yield('canonical_url', \App\Support\CanonicalUrl::current())">
     <meta property="og:title" content="@yield('title', 'Thuê Tài Khoản UnlockTool Từ 8K – Tự Động 24/7')">
     <meta property="og:description" content="@yield('meta_description', 'Thuê tài khoản UnlockTool giá rẻ từ 8.000đ. Hệ thống tự động 24/7, nhận tài khoản ngay sau thanh toán.')">
     <meta property="og:image" content="@yield('og_image', asset('images/og-unlocktool.jpg'))">
+    <meta property="og:image:width" content="@yield('og_image_width', '1200')">
+    <meta property="og:image:height" content="@yield('og_image_height', '630')">
     <meta property="og:locale" content="vi_VN">
     <meta property="og:site_name" content="UnlockTool.us">
     <meta name="twitter:card" content="summary_large_image">
@@ -190,14 +192,15 @@
     <div class="header-container">
         <div class="header-row-1">
             <a href="{{ route('home') }}" class="logo-section">
-                <div class="logo-icon"><img src="{{ asset('images/logo-opt.jpg') }}" alt="UnlockTool.us Logo" width="40" height="40" fetchpriority="high"></div>
+                <div class="logo-icon"><img src="{{ asset('images/logo-opt.webp') }}" alt="UnlockTool.us Logo" width="40" height="40" fetchpriority="high"></div>
                 <div class="logo-text">
                     <span class="logo-title">UNLOCKTOOL.US</span>
                     <p class="logo-subtitle">Thuê tài khoản tự động 24/7</p>
                 </div>
             </a>
             <div class="header-right-actions">
-                {{-- <a href="/blog" class="header-history-btn" style="text-decoration:none;"><i class="fas fa-newspaper"></i> <span>Blog</span></a> --}}
+                <a href="{{ url('/blog/tai-unlocktool') }}" class="header-auth-btn" style="text-decoration:none;"><i class="fas fa-download"></i> <span>Tải Tool</span></a>
+                <a href="{{ route('blog.index') }}" class="header-auth-btn" style="text-decoration:none;"><i class="fas fa-book-open"></i> <span>Hướng dẫn</span></a>
                 <a href="https://thuetaikhoan.com.vn/off-icloud" target="_blank" class="header-history-btn" style="text-decoration:none;background:linear-gradient(135deg,#0071e3,#005bb5);color:#fff;border:none;"><i class="fab fa-apple"></i> <span>Mở khóa iCloud</span></a>
                 <a href="https://thuetaikhoan.com.vn/ho-tro-mo-khoa" target="_blank" class="header-history-btn" style="text-decoration:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;"><i class="fas fa-unlock-alt"></i> <span>Mở khóa từ xa</span></a>
                 <button class="header-history-btn" type="button" data-toggle="modal" data-target="#historyModal"><i class="fas fa-clock-rotate-left"></i> <span>Lịch sử thuê</span></button>
@@ -219,6 +222,8 @@
             <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Mở menu"><i class="fas fa-bars"></i></button>
         </div>
         <div class="mobile-menu" id="mobileMenu">
+            <a href="{{ url('/blog/tai-unlocktool') }}" style="display:block;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;text-align:center;border-radius:8px;padding:10px;margin-bottom:8px;text-decoration:none;width:100%;font-weight:700;font-size:0.95rem;"><i class="fas fa-download"></i> Tải UnlockTool &amp; Driver</a>
+            <a href="{{ route('blog.index') }}" style="display:block;background:#f1f5f9;color:#0f172a;text-align:center;border-radius:8px;padding:10px;margin-bottom:8px;text-decoration:none;width:100%;font-weight:700;font-size:0.95rem;border:1px solid #cbd5e1;"><i class="fas fa-book-open"></i> Blog Hướng Dẫn Mở Khóa</a>
             <a href="https://thuetaikhoan.com.vn/off-icloud" target="_blank" style="display:block;background:linear-gradient(135deg,#0071e3,#005bb5);color:#fff;text-align:center;border-radius:8px;padding:10px;margin-bottom:8px;text-decoration:none;width:100%;font-weight:700;font-size:0.95rem;"><i class="fab fa-apple"></i> Mở khóa iCloud</a>
             <a href="https://thuetaikhoan.com.vn/ho-tro-mo-khoa" target="_blank" style="display:block;background:linear-gradient(135deg,#10b981,#059669);color:#fff;text-align:center;border-radius:8px;padding:10px;margin-bottom:8px;text-decoration:none;width:100%;font-weight:700;font-size:0.95rem;"><i class="fas fa-unlock-alt"></i> Mở khóa từ xa</a>
             <button class="mobile-history-btn" type="button" data-toggle="modal" data-target="#historyModal" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;text-align:center;border-radius:8px;padding:10px;margin-bottom:8px;border:none;width:100%;font-weight:700;font-size:0.95rem;"><i class="fas fa-clock-rotate-left"></i> Lịch sử thuê</button>
@@ -282,13 +287,14 @@
             <p style="margin-top:12px;"><strong>Hotline:</strong> 0777 333 763</p>
         </div>
         <div class="footer-col">
-            <h4>Hướng Dẫn</h4>
+            <h4>Tài Liệu &amp; Hướng Dẫn</h4>
             <ul>
-                <li><a href="/#huong-dan"><i class="fas fa-angle-right"></i> Cách thuê tài khoản</a></li>
-                <li><a href="https://unlocktool.net/" target="_blank"><i class="fas fa-angle-right"></i> Tải UnlockTool</a></li>
-                <li><a href="/#huong-dan"><i class="fas fa-angle-right"></i> Hướng dẫn thanh toán</a></li>
-                <li><a href="/#faq"><i class="fas fa-angle-right"></i> Câu hỏi thường gặp</a></li>
-                <li><a href="/blog"><i class="fas fa-angle-right"></i> Blog hướng dẫn</a></li>
+                <li><a href="{{ url('/blog/tai-unlocktool') }}"><i class="fas fa-angle-right"></i> Tải UnlockTool mới nhất</a></li>
+                <li><a href="{{ url('/blog/cai-driver-unlocktool') }}"><i class="fas fa-angle-right"></i> Cài đặt Full USB Driver</a></li>
+                <li><a href="{{ url('/blog/unlocktool-full-guide') }}"><i class="fas fa-angle-right"></i> Hướng dẫn sử dụng từ A–Z</a></li>
+                <li><a href="{{ url('/blog/loi-unlocktool') }}"><i class="fas fa-angle-right"></i> Khắc phục lỗi UnlockTool</a></li>
+                <li><a href="{{ route('blog.index') }}"><i class="fas fa-angle-right"></i> Tất cả bài viết Blog</a></li>
+                <li><a href="{{ route('pages.about') }}"><i class="fas fa-angle-right"></i> Giới thiệu &amp; Đội ngũ kỹ thuật</a></li>
             </ul>
         </div>
         <div class="footer-col">

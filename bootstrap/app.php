@@ -16,10 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
         ]);
         
-        // SEO 301/302 Redirect middleware (global)
-        $middleware->web(append: [
-            \App\Http\Middleware\SeoRedirect::class,
-        ]);
+        // Global SEO & /public/* canonical redirect middleware (runs before route matching)
+        $middleware->prepend(\App\Http\Middleware\SeoRedirect::class);
         
         $middleware->validateCsrfTokens(except: [
             'webhook/*',

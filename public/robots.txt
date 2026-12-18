@@ -1,12 +1,17 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /public/
 Disallow: /api/
 Disallow: /checkout
 Disallow: /create-order
+Disallow: /payment/
+Disallow: /order-status
 Disallow: /webhook/
 Disallow: /cron/
 Disallow: /cleanup/
+Disallow: /cc-unlock2026
+Disallow: /migrate-unlock2026
 Disallow: /fix-cache.php
 
 Sitemap: https://unlocktool.us/sitemap.xml

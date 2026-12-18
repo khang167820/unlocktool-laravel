@@ -15,6 +15,10 @@ class BlogController extends Controller
      */
     public function index(Request $request)
     {
+        if ($request->filled('category') && ! $request->filled('search')) {
+            return redirect()->route('blog.category', ['category' => $request->category], 301);
+        }
+
         $query = BlogPost::published()->indexable()->orderBy('created_at', 'desc');
         
         if ($request->filled('category')) {
@@ -59,9 +63,24 @@ class BlogController extends Controller
                 $post->setAttribute($field, $value);
             }
         }
-        
-        // Increment views
-        DB::table('blog_posts')->where('id', $post->id)->increment('views');
+
+        // Normalize legacy imported brand suffix in title/meta_title
+        if (! empty($post->title)) {
+            $post->title = str_ireplace('Thuetaikhoan.net', 'UnlockTool.us', (string) $post->title);
+        }
+        if (! empty($post->meta_title)) {
+            $post->meta_title = str_ireplace('Thuetaikhoan.net', 'UnlockTool.us', (string) $post->meta_title);
+        }
+
+        // Increment views WITHOUT mutating updated_at (MySQL ON UPDATE CURRENT_TIMESTAMP trap)
+        DB::table('blog_posts')
+            ->where('id', $post->id)
+            ->update([
+                'views' => DB::raw('COALESCE(views, 0) + 1'),
+                'updated_at' => DB::raw('updated_at'),
+            ]);
+
+        $authorProfile = LandingPageController::resolveAuthor($post->author);
         
         // Related posts (same category)
         $relatedPosts = BlogPost::published()->indexable()
@@ -89,10 +108,21 @@ class BlogController extends Controller
         // normalize obsolete relative .php links before search engines see it.
         $post->content = $seoAnalyzer->sanitizeLegacySeoContent($post->content);
         $post->content = $seoAnalyzer->normalizeLegacyBlogLinks($post->content);
-        
-        // Generate TOC from content
-        $toc = $seoAnalyzer->generateToc($post->content);
-        
+
+        // Strip legacy hardcoded .toc-box inside stored HTML BEFORE generating dynamic TOC & meta description
+        $contentWithoutLegacyToc = preg_replace(
+            '~(?:<!--\s*Table of Contents\s*-->\s*)?<div[^>]*class=["\'][^"\']*\btoc-box\b[^"\']*["\'][^>]*>.*?</div>~isu',
+            '',
+            (string) $post->content
+        ) ?? $post->content;
+
+        $toc = $seoAnalyzer->generateToc($contentWithoutLegacyToc);
+        if (count($toc) >= 2) {
+            $post->content = $contentWithoutLegacyToc;
+        } else {
+            $toc = $seoAnalyzer->generateToc($post->content);
+        }
+
         // Add heading IDs for TOC anchoring
         $post->content = $seoAnalyzer->addHeadingIds($post->content);
         
@@ -148,7 +178,7 @@ class BlogController extends Controller
         } catch (\Exception $e) {}
         
         return view('blog.show', compact(
-            'post', 'relatedPosts', 'popularPosts', 'prevPost', 'nextPost',
+            'post', 'authorProfile', 'relatedPosts', 'popularPosts', 'prevPost', 'nextPost',
             'toc', 'ratingCount', 'ratingAvg', 'hasRated',
             'faqSchema', 'howToSchema', 'videoSchema'
         ));
