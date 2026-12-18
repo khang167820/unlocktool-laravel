@@ -201,54 +201,56 @@ class AdminController extends Controller
 
         $order = Order::with('account')->findOrFail($id);
 
-        $latestOrders = DB::table('orders')
-            ->select('account_id', DB::raw('MAX(expires_at) as last_expired_at'))
-            ->whereIn('status', ['paid', 'completed', 'expired'])
-            ->whereNotNull('expires_at')
-            ->groupBy('account_id');
-
-        $hasCreatedAt = Schema::hasColumn('accounts', 'created_at');
-        $selectColumns = [
-            'accounts.id',
-            'accounts.username',
-            'accounts.password',
-            'latest_orders.last_expired_at',
-        ];
-        if ($hasCreatedAt) {
-            $selectColumns[] = 'accounts.created_at';
-        }
-
-        $query = DB::table('accounts')
-            ->leftJoinSub($latestOrders, 'latest_orders', function ($join) {
-                $join->on('accounts.id', '=', 'latest_orders.account_id');
-            })
+        $baseQuery = DB::table('accounts')
             ->where('accounts.is_available', 1)
             ->where(function ($q) {
                 $q->whereNull('accounts.note')->orWhere('accounts.note', '');
             });
+        Account::applyCooldownFilter($baseQuery, 'accounts.cooldown_until');
 
-        Account::applyCooldownFilter($query, 'accounts.cooldown_until');
+        $rawAccounts = $baseQuery->orderBy('accounts.id', 'asc')->get();
+        $availableIds = $rawAccounts->pluck('id')->map(fn ($aid) => (int) $aid)->all();
 
-        if ($hasCreatedAt) {
-            $query->orderByRaw('COALESCE(latest_orders.last_expired_at, accounts.created_at) ASC');
-        } else {
-            $query->orderByRaw('CASE WHEN latest_orders.last_expired_at IS NULL THEN 0 ELSE 1 END ASC')
-                ->orderBy('latest_orders.last_expired_at', 'asc');
+        $lastExpiresMap = [];
+        if ($availableIds !== []) {
+            $maxOrderId = (int) (DB::table('orders')->max('id') ?? 0);
+            $minOrderId = max(0, $maxOrderId - 5000);
+
+            $lastExpiresMap = DB::table('orders')
+                ->where('id', '>=', $minOrderId)
+                ->whereIn('account_id', $availableIds)
+                ->whereIn('status', ['paid', 'completed', 'expired'])
+                ->whereNotNull('expires_at')
+                ->groupBy('account_id')
+                ->pluck(DB::raw('MAX(expires_at)'), 'account_id')
+                ->all();
         }
 
         $now = now();
-        $accounts = $query
-            ->orderBy('accounts.id', 'asc')
-            ->get($selectColumns)
-            ->map(function ($acc) use ($now, $hasCreatedAt) {
+        $accounts = $rawAccounts
+            ->sort(function ($a, $b) use ($lastExpiresMap): int {
+                $aTimeRaw = $lastExpiresMap[$a->id] ?? ($a->created_at ?? null);
+                $bTimeRaw = $lastExpiresMap[$b->id] ?? ($b->created_at ?? null);
+
+                $aTs = $aTimeRaw ? \Carbon\Carbon::parse($aTimeRaw)->getTimestamp() : 0;
+                $bTs = $bTimeRaw ? \Carbon\Carbon::parse($bTimeRaw)->getTimestamp() : 0;
+
+                if ($aTs !== $bTs) {
+                    return $aTs <=> $bTs;
+                }
+
+                return ((int) $a->id) <=> ((int) $b->id);
+            })
+            ->map(function ($acc) use ($now, $lastExpiresMap) {
                 $idleSince = null;
-                $neverRented = empty($acc->last_expired_at);
+                $lastExpiredAt = $lastExpiresMap[$acc->id] ?? null;
+                $neverRented = empty($lastExpiredAt);
                 if (! $neverRented) {
-                    $parsed = \Carbon\Carbon::parse($acc->last_expired_at);
+                    $parsed = \Carbon\Carbon::parse($lastExpiredAt);
                     if ($parsed->isPast()) {
                         $idleSince = $parsed;
                     }
-                } elseif ($hasCreatedAt && ! empty($acc->created_at)) {
+                } elseif (! empty($acc->created_at)) {
                     $parsed = \Carbon\Carbon::parse($acc->created_at);
                     if ($parsed->isPast()) {
                         $idleSince = $parsed;

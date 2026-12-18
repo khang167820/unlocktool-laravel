@@ -840,21 +840,64 @@ function copyText(text, btn) {
     });
 }
 
+@if(isset($order))
+if (window.history && window.history.replaceState && window.location.search.indexOf('_t=') !== -1) {
+    try {
+        var cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('_t');
+        window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search);
+    } catch (e) {}
+}
+@endif
+
 @if(isset($order) && ($order->status === 'pending' || (in_array($order->status, ['paid', 'completed']) && !$order->account)))
-var pollInterval = setInterval(function() {
-    fetch('{{ route("order.check", $order->tracking_code) }}')
-        .then(r => r.json())
-        .then(data => {
-            if (data.status === 'paid' && data.username) {
-                clearInterval(pollInterval);
-                location.reload();
-            } else if (data.status === 'paid' && '{{ $order->status }}' === 'pending') {
-                clearInterval(pollInterval);
-                location.reload();
+(function () {
+    var trackingCode = @json($order->tracking_code);
+    var initialStatus = @json($order->status);
+    var prefix = window.location.pathname.indexOf('/public/') === 0 ? '/public' : '';
+    var checkBasePath = prefix + '/api/check-payment/' + encodeURIComponent(trackingCode);
+    var statusBasePath = prefix + '/order-status';
+    var isRedirecting = false;
+    var isChecking = false;
+
+    function checkOrderNow() {
+        if (isRedirecting || isChecking) return;
+        isChecking = true;
+
+        fetch(checkBasePath + '?_t=' + Date.now(), {
+            method: 'GET',
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
             }
         })
-        .catch(() => {});
-}, 5000);
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data || isRedirecting) return;
+                if (data.status === 'paid' && (data.username || data.has_account || initialStatus === 'pending')) {
+                    isRedirecting = true;
+                    clearInterval(pollInterval);
+                    window.location.replace(statusBasePath + '?orderCode=' + encodeURIComponent(trackingCode) + '&_t=' + Date.now());
+                }
+            })
+            .catch(function () {})
+            .finally(function () {
+                isChecking = false;
+            });
+    }
+
+    var pollInterval = setInterval(checkOrderNow, 2000);
+    setTimeout(checkOrderNow, 900);
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+            checkOrderNow();
+        }
+    });
+    window.addEventListener('focus', checkOrderNow);
+})();
 @endif
 </script>
 @endsection

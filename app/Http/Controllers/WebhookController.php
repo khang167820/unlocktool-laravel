@@ -21,44 +21,48 @@ class WebhookController extends Controller
         $data = $request->all();
 
         // === 1. Verify Signature ===
-        if (!$this->verifySignature($data)) {
+        if (! self::isValidPay2sSignature($data)) {
             Log::warning('PAY2S: Invalid signature');
             return response()->json(['resultCode' => 99, 'message' => 'Invalid signature']);
         }
 
         $resultCode = $data['resultCode'] ?? -1;
         $orderId = $data['orderId'] ?? null;
-        $orderInfo = $data['orderInfo'] ?? '';
+        $orderInfo = trim((string) ($data['orderInfo'] ?? ''));
         $amount = $data['amount'] ?? 0;
 
         // === 2. Check result code ===
-        if (!in_array($resultCode, ['0', 0, '00'], true)) {
+        if (! in_array($resultCode, ['0', 0, '00'], true)) {
             Log::info("PAY2S: Non-success resultCode={$resultCode}");
             return response()->json(['resultCode' => 0, 'message' => 'Acknowledged']);
         }
 
-        // === 3. Find pending order ===
-        $order = Order::where('status', 'pending')
-            ->where(function ($q) use ($orderId, $orderInfo) {
-                $q->where('order_code', $orderId)
-                  ->orWhere('tracking_code', $orderInfo);
-            })
-            ->first();
+        // === 3. Find order using indexed columns first (tracking_code UNIQUE / id PK) ===
+        $existing = null;
+        if ($orderInfo !== '') {
+            $existing = Order::where('tracking_code', $orderInfo)->first();
+        }
+        if (! $existing && $orderId !== null && $orderId !== '' && ctype_digit((string) $orderId)) {
+            $existing = Order::find((int) $orderId)
+                ?? Order::where('status', 'pending')->where('order_code', (int) $orderId)->first();
+        }
 
-        if (!$order) {
-            // Already processed?
-            $existing = Order::where('order_code', $orderId)
-                ->orWhere('tracking_code', $orderInfo)
-                ->first();
-
-            if ($existing && in_array($existing->status, ['paid', 'completed'])) {
-                Log::info("PAY2S: Order already processed - orderId={$orderId}");
-                return response()->json(['resultCode' => 0, 'message' => 'Already processed']);
-            }
-
+        if (! $existing) {
             Log::error("PAY2S: Order not found - orderId={$orderId}, orderInfo={$orderInfo}");
             return response()->json(['resultCode' => 0, 'message' => 'Order not found']);
         }
+
+        if (in_array($existing->status, ['paid', 'completed'], true) && $existing->account_id) {
+            Log::info("PAY2S: Order already processed - orderId={$orderId}");
+            return response()->json(['resultCode' => 0, 'message' => 'Already processed']);
+        }
+
+        if ($existing->status !== 'pending' && ! ($existing->status === 'paid' && ! $existing->account_id)) {
+            Log::info("PAY2S: Order {$existing->tracking_code} in non-allocatable status={$existing->status}");
+            return response()->json(['resultCode' => 0, 'message' => 'Already processed']);
+        }
+
+        $order = $existing;
 
         // === 4. Verify amount ===
         if ((int) $amount !== (int) $order->amount) {
@@ -83,12 +87,17 @@ class WebhookController extends Controller
     }
 
     /**
-     * Verify Pay2S webhook signature (HMAC SHA256).
+     * Verify Pay2S webhook / redirect signature (HMAC SHA256).
      */
-    private function verifySignature(array $data): bool
+    public static function isValidPay2sSignature(array $data): bool
     {
-        $accessKey = config('services.pay2s.access_key');
-        $secretKey = config('services.pay2s.secret_key');
+        $accessKey = (string) config('services.pay2s.access_key');
+        $secretKey = (string) config('services.pay2s.secret_key');
+        $providedSig = (string) ($data['m2signature'] ?? '');
+
+        if ($secretKey === '' || $providedSig === '') {
+            return false;
+        }
 
         $fields = [
             'accessKey' => $accessKey,
@@ -112,6 +121,6 @@ class WebhookController extends Controller
 
         $signature = hash_hmac('sha256', $rawHash, $secretKey);
 
-        return hash_equals($signature, $data['m2signature'] ?? '');
+        return hash_equals($signature, $providedSig);
     }
 }

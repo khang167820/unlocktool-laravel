@@ -32,12 +32,27 @@ class Account extends Model
         'expires_at' => 'date',
     ];
 
+    protected static function cooldownFlagPath(): string
+    {
+        return storage_path('framework/cache/has_cooldown_until.flag');
+    }
+
     public static function supportsCooldown(): bool
     {
         if (static::$hasCooldownColumn === null) {
+            if (! app()->runningUnitTests() && is_file(static::cooldownFlagPath())) {
+                static::$hasCooldownColumn = true;
+
+                return true;
+            }
+
             try {
                 static::$hasCooldownColumn = Schema::hasTable('accounts')
                     && Schema::hasColumn('accounts', 'cooldown_until');
+
+                if (static::$hasCooldownColumn && ! app()->runningUnitTests()) {
+                    @file_put_contents(static::cooldownFlagPath(), '1');
+                }
             } catch (\Throwable $e) {
                 static::$hasCooldownColumn = false;
             }
@@ -63,12 +78,20 @@ class Account extends Model
             // Ignore on read-only connections
         }
 
-        return static::supportsCooldown();
+        $supported = static::supportsCooldown();
+        if ($supported && ! app()->runningUnitTests()) {
+            @file_put_contents(static::cooldownFlagPath(), '1');
+        }
+
+        return $supported;
     }
 
     public static function flushSchemaCache(): void
     {
         static::$hasCooldownColumn = null;
+        if (app()->runningUnitTests() && is_file(static::cooldownFlagPath())) {
+            @unlink(static::cooldownFlagPath());
+        }
     }
 
     public static function applyCooldownFilter($query, string $column = 'cooldown_until')

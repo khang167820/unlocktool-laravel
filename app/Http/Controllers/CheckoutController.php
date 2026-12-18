@@ -105,13 +105,21 @@ class CheckoutController extends Controller
 
         DB::table('orders')->where('id', $orderId)->update(['order_code' => $orderId]);
 
-        // Fetch created order to pass to Telegram
+        // Fetch created order to pass to Telegram (deferred after response on HTTP)
         $order = Order::find($orderId);
         if ($order) {
-            try {
-                TelegramService::notifyNewOrder($order);
-            } catch (\Exception $e) {
-                Log::error("Telegram notify failed for order {$orderId}: " . $e->getMessage());
+            $notifyNew = static function () use ($order, $orderId): void {
+                try {
+                    TelegramService::notifyNewOrder($order);
+                } catch (\Throwable $e) {
+                    Log::error("Telegram notify failed for order {$orderId}: " . $e->getMessage());
+                }
+            };
+
+            if (app()->runningInConsole() || app()->runningUnitTests()) {
+                $notifyNew();
+            } else {
+                app()->terminating($notifyNew);
             }
         }
 
@@ -121,6 +129,10 @@ class CheckoutController extends Controller
         if (!$payUrl) {
             DB::table('orders')->where('id', $orderId)->delete();
             return back()->with('error', 'Tạo link thanh toán thất bại. Vui lòng thử lại.');
+        }
+
+        if ($request->hasSession()) {
+            $request->session()->put('pending_order_redirect', $trackingCode);
         }
 
         return redirect($payUrl);

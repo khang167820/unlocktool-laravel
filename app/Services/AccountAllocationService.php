@@ -21,23 +21,71 @@ class AccountAllocationService
         static::releaseExpiredCooldowns();
 
         try {
+            $orderedCandidateIds = static::getOrderedAvailableCandidateIds();
+
             DB::beginTransaction();
 
-            // Find available account with longest idle time (oldest expired order first)
-            $account = Account::available()
-                ->leftJoin(
-                    DB::raw('(SELECT account_id, MAX(expires_at) as last_expires FROM orders WHERE status IN (\'paid\',\'completed\',\'expired\') GROUP BY account_id) as lo'),
-                    'accounts.id', '=', 'lo.account_id'
-                )
-                ->orderByRaw('COALESCE(lo.last_expires, accounts.created_at) ASC')
-                ->orderBy('accounts.id', 'asc')
-                ->select('accounts.*')
-                ->lockForUpdate()
-                ->first();
+            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
+            if (! $lockedOrder) {
+                DB::rollBack();
+
+                return [
+                    'success' => false,
+                    'account' => null,
+                    'error' => 'Không tìm thấy đơn hàng.',
+                ];
+            }
+
+            // Idempotent guard: if webhook and signed redirect arrive simultaneously, return existing allocation
+            if (in_array($lockedOrder->status, ['paid', 'completed'], true) && ! empty($lockedOrder->account_id)) {
+                $existingAccount = Account::find($lockedOrder->account_id);
+                if ($existingAccount) {
+                    DB::commit();
+                    $order->fill($lockedOrder->only(['account_id', 'status', 'paid_at', 'expires_at']));
+
+                    return [
+                        'success' => true,
+                        'account' => $existingAccount,
+                        'error' => null,
+                    ];
+                }
+            }
+
+            if ($orderedCandidateIds === []) {
+                $orderedCandidateIds = Account::available()->orderBy('accounts.id', 'asc')->pluck('accounts.id')->all();
+            }
+
+            $account = null;
+            foreach ($orderedCandidateIds as $candidateId) {
+                $candidate = Account::available()
+                    ->where('accounts.id', $candidateId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $candidate) {
+                    continue;
+                }
+
+                // Safety: double-check no active rental exists for this account
+                $hasActiveRental = Order::where('account_id', $candidate->id)
+                    ->whereIn('status', ['paid', 'completed'])
+                    ->whereNotNull('expires_at')
+                    ->where('expires_at', '>', now())
+                    ->exists();
+
+                if ($hasActiveRental) {
+                    $candidate->update(['is_available' => false]);
+                    Log::warning("Account #{$candidate->id} has active rental but was marked available. Fixed.");
+                    continue;
+                }
+
+                $account = $candidate;
+                break;
+            }
 
             if (! $account) {
                 DB::rollBack();
-                Log::warning("No available account for order: {$order->tracking_code}");
+                Log::warning("No available account for order: {$lockedOrder->tracking_code}");
 
                 return [
                     'success' => false,
@@ -46,34 +94,17 @@ class AccountAllocationService
                 ];
             }
 
-            // Safety: double-check no active rental exists for this account
-            $hasActiveRental = Order::where('account_id', $account->id)
-                ->whereIn('status', ['paid', 'completed'])
-                ->whereNotNull('expires_at')
-                ->where('expires_at', '>', now())
-                ->exists();
-
-            if ($hasActiveRental) {
-                $account->update(['is_available' => false]);
-                DB::commit();
-                Log::warning("Account #{$account->id} has active rental but was marked available. Fixed.");
-                if ($retryCount < 3) {
-                    return static::allocateAccount($order, $retryCount + 1);
-                }
-
-                return ['success' => false, 'account' => null, 'error' => 'Không tìm được tài khoản trống.'];
-            }
-
             // Calculate expiry time
-            $hours = $order->hours ?? 0;
+            $hours = $lockedOrder->hours ?? $order->hours ?? 0;
             $expiresAt = $hours > 0 ? now()->addHours($hours) : null;
+            $paidAt = $lockedOrder->paid_at ?? now();
 
             // Mark account as rented — reset password_changed so customer sees password normally
             $accountUpdates = [
                 'is_available' => false,
                 'password_changed' => 0,
                 'rental_expires_at' => $expiresAt,
-                'rental_order_code' => $order->tracking_code,
+                'rental_order_code' => $lockedOrder->tracking_code,
             ];
             if (Account::supportsCooldown()) {
                 $accountUpdates['cooldown_until'] = null;
@@ -81,33 +112,45 @@ class AccountAllocationService
             $account->update($accountUpdates);
 
             // Update order with account info → completed
-            $order->update([
+            $lockedOrder->update([
                 'account_id' => $account->id,
                 'status' => 'completed',
-                'paid_at' => $order->paid_at ?? now(),
+                'paid_at' => $paidAt,
                 'expires_at' => $expiresAt,
             ]);
 
+            $order->account_id = $account->id;
+            $order->status = 'completed';
+            $order->paid_at = $paidAt;
+            $order->expires_at = $expiresAt;
+
             DB::commit();
 
-            Log::info("Account allocated: #{$account->id} ({$account->username}) → Order: {$order->tracking_code}");
+            Log::info("Account allocated: #{$account->id} ({$account->username}) → Order: {$lockedOrder->tracking_code}");
 
-            // Send Telegram notification (non-blocking)
-            try {
-                TelegramService::notifyAccountAllocated($order, $account);
-            } catch (\Exception $e) {
-                Log::error("Telegram failed for order {$order->tracking_code}: " . $e->getMessage());
-            }
-
-            // Send email to customer if email provided (non-blocking)
-            if (! empty($order->customer_email)) {
+            // Defer external HTTP/SMTP calls until after response is flushed to Pay2S/browser
+            $sendNotifications = static function () use ($lockedOrder, $account): void {
                 try {
-                    \Illuminate\Support\Facades\Mail::to($order->customer_email)
-                        ->send(new \App\Mail\OrderCompleted($order));
-                    Log::info("Email sent to {$order->customer_email} for order {$order->tracking_code}");
-                } catch (\Exception $e) {
-                    Log::error("Email failed for order {$order->tracking_code}: " . $e->getMessage());
+                    TelegramService::notifyAccountAllocated($lockedOrder, $account);
+                } catch (\Throwable $e) {
+                    Log::error("Telegram failed for order {$lockedOrder->tracking_code}: " . $e->getMessage());
                 }
+
+                if (! empty($lockedOrder->customer_email)) {
+                    try {
+                        \Illuminate\Support\Facades\Mail::to($lockedOrder->customer_email)
+                            ->send(new \App\Mail\OrderCompleted($lockedOrder));
+                        Log::info("Email sent to {$lockedOrder->customer_email} for order {$lockedOrder->tracking_code}");
+                    } catch (\Throwable $e) {
+                        Log::error("Email failed for order {$lockedOrder->tracking_code}: " . $e->getMessage());
+                    }
+                }
+            };
+
+            if (app()->runningInConsole() || app()->runningUnitTests()) {
+                $sendNotifications();
+            } else {
+                app()->terminating($sendNotifications);
             }
 
             return [
@@ -116,7 +159,7 @@ class AccountAllocationService
                 'error' => null,
             ];
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
             Log::error("Account allocation failed for order {$order->tracking_code}: " . $e->getMessage());
 
@@ -126,6 +169,64 @@ class AccountAllocationService
                 'error' => 'Lỗi hệ thống khi cấp tài khoản: ' . $e->getMessage(),
             ];
         }
+    }
+
+    /**
+     * Return available account IDs ordered by longest idle time first without scanning the entire orders table.
+     *
+     * @return array<int, int>
+     */
+    public static function getOrderedAvailableCandidateIds(): array
+    {
+        $select = ['accounts.id'];
+        $hasCreatedAt = false;
+        try {
+            $candidates = DB::table('accounts')
+                ->where('accounts.is_available', 1)
+                ->where(function ($q) {
+                    $q->whereNull('accounts.note')->orWhere('accounts.note', '');
+                });
+            Account::applyCooldownFilter($candidates, 'accounts.cooldown_until');
+            $rows = $candidates->get();
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $candidateIds = $rows->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $maxOrderId = (int) (DB::table('orders')->max('id') ?? 0);
+        $minOrderId = max(0, $maxOrderId - 5000);
+
+        $lastExpiresMap = DB::table('orders')
+            ->where('id', '>=', $minOrderId)
+            ->whereIn('account_id', $candidateIds)
+            ->whereIn('status', ['paid', 'completed', 'expired'])
+            ->whereNotNull('expires_at')
+            ->groupBy('account_id')
+            ->pluck(DB::raw('MAX(expires_at)'), 'account_id')
+            ->all();
+
+        return $rows
+            ->sort(function ($a, $b) use ($lastExpiresMap): int {
+                $aTimeRaw = $lastExpiresMap[$a->id] ?? ($a->created_at ?? null);
+                $bTimeRaw = $lastExpiresMap[$b->id] ?? ($b->created_at ?? null);
+
+                $aTs = $aTimeRaw ? Carbon::parse($aTimeRaw)->getTimestamp() : 0;
+                $bTs = $bTimeRaw ? Carbon::parse($bTimeRaw)->getTimestamp() : 0;
+
+                if ($aTs !== $bTs) {
+                    return $aTs <=> $bTs;
+                }
+
+                return ((int) $a->id) <=> ((int) $b->id);
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
     }
 
     /**

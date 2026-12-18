@@ -23,7 +23,7 @@ class TelegramService
         }
 
         try {
-            $response = Http::post("https://api.telegram.org/bot{$token}/sendMessage", [
+            $response = Http::timeout(4)->post("https://api.telegram.org/bot{$token}/sendMessage", [
                 'chat_id' => $chatId,
                 'text' => $text,
                 'parse_mode' => 'HTML',
@@ -36,7 +36,7 @@ class TelegramService
 
             Log::error('Telegram send failed: ' . $response->body());
             return false;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Telegram error: ' . $e->getMessage());
             return false;
         }

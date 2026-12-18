@@ -13,6 +13,20 @@ class HomeController extends Controller
 {
     public function index(Request $request)
     {
+        if ($request->hasSession()) {
+            $pendingCode = $request->session()->get('pending_order_redirect');
+            if (is_string($pendingCode) && $pendingCode !== '') {
+                $pendingOrder = Order::where('tracking_code', $pendingCode)->first();
+                if (! $pendingOrder || ($pendingOrder->created_at && $pendingOrder->created_at->lt(now()->subMinutes(45)))) {
+                    $request->session()->forget('pending_order_redirect');
+                } elseif (in_array($pendingOrder->status, ['paid', 'completed'], true)) {
+                    $request->session()->forget('pending_order_redirect');
+
+                    return redirect()->route('order.status', ['orderCode' => $pendingOrder->tracking_code]);
+                }
+            }
+        }
+
         // Get all prices and apply night discount
         $allPrices = Price::orderBy('hours', 'asc')->get();
         foreach ($allPrices as $price) {
