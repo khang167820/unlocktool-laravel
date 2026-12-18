@@ -18,7 +18,6 @@ class Pay2sAutoDeliveryFlowTest extends TestCase
         parent::setUp();
 
         Mail::fake();
-        Http::fake();
 
         config([
             'services.pay2s.access_key' => 'test_access_key',
@@ -252,5 +251,79 @@ class Pay2sAutoDeliveryFlowTest extends TestCase
         // Next visit to homepage loads normally without redirecting again
         $normalHomeRes = $this->get('/');
         $normalHomeRes->assertOk();
+    }
+
+    public function test_onsite_payment_page_renders_qr_and_auto_redirects_to_order_status_once_paid(): void
+    {
+        DB::table('prices')->insert([
+            'id' => 1,
+            'hours' => 6,
+            'price' => 10000,
+        ]);
+
+        DB::table('accounts')->insert([
+            'username' => 'Maiquyen99',
+            'password' => 'Unlock999',
+            'type' => 'Unlocktool',
+            'is_available' => 1,
+            'created_at' => now()->subDays(2),
+        ]);
+
+        Http::fake([
+            'https://www.google.com/recaptcha/api/siteverify' => Http::response([
+                'success' => true,
+                'score' => 0.9,
+            ], 200),
+            'https://payment.pay2s.vn/v2/gateway/api/create' => Http::response([
+                'status' => true,
+                'payUrl' => 'https://payment.pay2s.vn/v2/gateway/pay?t=test',
+            ], 200),
+        ]);
+
+        $createRes = $this->post(route('checkout.create'), [
+            'price_id' => 1,
+            'recaptcha_token' => 'valid-token',
+            'bank' => 'MBB',
+        ]);
+
+        $order = Order::latest('id')->firstOrFail();
+        $createRes->assertRedirect(route('checkout.payment', [
+            'code' => $order->tracking_code,
+            'bank' => 'MBB',
+        ]));
+
+        // Customer stays on unlocktool.us/payment/{code} instead of getting stuck on payment.pay2s.vn
+        $payPage = $this->get(route('checkout.payment', ['code' => $order->tracking_code, 'bank' => 'MBB']));
+        $payPage->assertOk()
+            ->assertSee($order->tracking_code)
+            ->assertSee('0355610980')
+            ->assertSee('MAI THI THU QUYEN')
+            ->assertSee('/api/check-payment/', false);
+        $this->assertStringContainsString('no-store', (string) $payPage->headers->get('Cache-Control'));
+
+        // Pay2S sends IPN webhook when customer transfers money
+        $signedWebhook = $this->signPay2sPayload([
+            'orderId' => (string) $order->id,
+            'orderInfo' => $order->tracking_code,
+            'amount' => '10000',
+            'resultCode' => '0',
+        ]);
+        $this->postJson('/webhook/pay2s', $signedWebhook)
+            ->assertOk()
+            ->assertJson(['resultCode' => 0]);
+
+        // Polling endpoint immediately signals paid + credentials
+        $this->getJson('/api/check-payment/' . $order->tracking_code)
+            ->assertOk()
+            ->assertJson([
+                'status' => 'paid',
+                'has_account' => true,
+                'username' => 'Maiquyen99',
+                'password' => 'Unlock999',
+            ]);
+
+        // And refreshing /payment/{code} redirects immediately to /order-status?orderCode={code}
+        $this->get(route('checkout.payment', ['code' => $order->tracking_code]))
+            ->assertRedirect(route('order.status', ['orderCode' => $order->tracking_code]));
     }
 }

@@ -19,6 +19,7 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 // Checkout flow
 Route::post('/checkout', [CheckoutController::class, 'show'])->name('checkout.show');
 Route::post('/create-order', [CheckoutController::class, 'create'])->name('checkout.create');
+Route::get('/payment/{code}', [CheckoutController::class, 'payment'])->name('checkout.payment');
 
 // Order status
 Route::get('/order-status', [OrderController::class, 'status'])->name('order.status');

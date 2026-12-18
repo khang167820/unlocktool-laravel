@@ -123,19 +123,143 @@ class CheckoutController extends Controller
             }
         }
 
-        // === Pay2S API ===
-        $payUrl = $this->createPay2sPayment($orderId, $trackingCode, $amount, $selectedBank['bank_code']);
+        // === Pay2S API (registers IPN webhook for automatic bank transaction matching) ===
+        $gateway = $this->createPay2sGateway($orderId, $trackingCode, $amount, $selectedBank['bank_code']);
 
-        if (!$payUrl) {
+        if (! $gateway) {
             DB::table('orders')->where('id', $orderId)->delete();
             return back()->with('error', 'Tạo link thanh toán thất bại. Vui lòng thử lại.');
         }
 
         if ($request->hasSession()) {
             $request->session()->put('pending_order_redirect', $trackingCode);
+            $request->session()->put("pay2s_order_meta:{$trackingCode}", [
+                'bank_code' => $gateway['bank_code'],
+                'pay_url' => $gateway['pay_url'],
+                'qr_image' => $gateway['qr_image'],
+                'registered_banks' => [
+                    $gateway['bank_code'] => [
+                        'pay_url' => $gateway['pay_url'],
+                        'qr_image' => $gateway['qr_image'],
+                    ],
+                ],
+            ]);
         }
 
-        return redirect($payUrl);
+        // Warm Pay2S gateway URL in background after response flush (zero user latency)
+        $payUrlToWarm = $gateway['pay_url'];
+        if (! app()->runningInConsole() && ! app()->runningUnitTests() && $payUrlToWarm !== '') {
+            app()->terminating(static function () use ($payUrlToWarm): void {
+                try {
+                    Http::timeout(3)->get($payUrlToWarm);
+                } catch (\Throwable) {
+                    // Best-effort warm only
+                }
+            });
+        }
+
+        return redirect()->route('checkout.payment', [
+            'code' => $trackingCode,
+            'bank' => $gateway['bank_code'],
+        ]);
+    }
+
+    /**
+     * On-site QR payment page — keeps customer on unlocktool.us with live 2s polling
+     * so payment completion always auto-jumps immediately to /order-status.
+     */
+    public function payment(Request $request, string $code)
+    {
+        $trackingCode = strtoupper(trim($code));
+        $order = Order::with('account')->where('tracking_code', $trackingCode)->first();
+
+        if (! $order) {
+            return redirect('/')->with('error', 'Không tìm thấy đơn hàng.');
+        }
+
+        if (in_array($order->status, ['paid', 'completed'], true)) {
+            if ($request->hasSession() && $request->session()->get('pending_order_redirect') === $order->tracking_code) {
+                $request->session()->forget('pending_order_redirect');
+            }
+
+            return redirect()->route('order.status', ['orderCode' => $order->tracking_code]);
+        }
+
+        if ($order->status !== 'pending') {
+            return redirect('/')->with('error', 'Đơn hàng này đã hết hạn hoặc bị hủy. Vui lòng tạo đơn mới.');
+        }
+
+        $availableBanks = OrderHelper::getAvailableBanks();
+        if ($availableBanks === []) {
+            return redirect('/')->with('error', 'Hệ thống tạm thời bảo trì cổng ngân hàng. Vui lòng liên hệ admin.');
+        }
+
+        $metaKey = "pay2s_order_meta:{$order->tracking_code}";
+        $meta = $request->hasSession() ? (array) $request->session()->get($metaKey, []) : [];
+        $registeredBanks = (array) ($meta['registered_banks'] ?? []);
+
+        $requestedBank = $request->query('bank')
+            ? strtoupper(trim((string) $request->query('bank')))
+            : ($meta['bank_code'] ?? null);
+
+        $bankInfo = OrderHelper::getBankInfo($requestedBank);
+        $activeBankCode = $bankInfo['bank_code'];
+
+        // If customer switches to another bank on the QR screen, register that bank with Pay2S too
+        if (! isset($registeredBanks[$activeBankCode])) {
+            try {
+                $switchOrderRef = $registeredBanks === []
+                    ? $order->id
+                    : ($order->id . '_' . strtolower($activeBankCode));
+                $switchedGateway = $this->createPay2sGateway(
+                    $switchOrderRef,
+                    $order->tracking_code,
+                    (int) $order->amount,
+                    $activeBankCode
+                );
+                if ($switchedGateway && $switchedGateway['bank_code'] === $activeBankCode) {
+                    $registeredBanks[$activeBankCode] = [
+                        'pay_url' => $switchedGateway['pay_url'],
+                        'qr_image' => $switchedGateway['qr_image'],
+                    ];
+                    $meta['bank_code'] = $activeBankCode;
+                    $meta['registered_banks'] = $registeredBanks;
+                    if ($request->hasSession()) {
+                        $request->session()->put($metaKey, $meta);
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning("Pay2S bank switch registration skipped for {$order->tracking_code}: " . $e->getMessage());
+            }
+        }
+
+        $vietQrUrl = OrderHelper::generateQRUrl((int) $order->amount, $order->tracking_code, $activeBankCode);
+        $qrImage = $registeredBanks[$activeBankCode]['qr_image'] ?? null;
+        if (! is_string($qrImage) || trim($qrImage) === '') {
+            $qrImage = $vietQrUrl;
+        }
+
+        $expiresAt = $order->created_at
+            ? $order->created_at->copy()->addMinutes(15)
+            : now()->addMinutes(15);
+        if ($expiresAt->isPast()) {
+            $expiresAt = now()->addMinutes(10);
+        }
+
+        return response()
+            ->view('payment', [
+                'order' => $order,
+                'packageName' => OrderHelper::displayPackageName((int) $order->hours),
+                'formattedAmount' => OrderHelper::formatMoney((int) $order->amount),
+                'bankInfo' => $bankInfo,
+                'availableBanks' => $availableBanks,
+                'qrImage' => $qrImage,
+                'vietQrFallback' => $vietQrUrl,
+                'expiresTimestamp' => $expiresAt->timestamp,
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 
     // === Private Methods ===
@@ -214,7 +338,13 @@ class CheckoutController extends Controller
         return 'DH' . date('dm') . time() % 1000000;
     }
 
-    private function createPay2sPayment(int $orderId, string $trackingCode, int $amount, ?string $preferredBankCode = null): ?string
+    /**
+     * Register payment order on Pay2S Collection Link API so Pay2S sends IPN to /webhook/pay2s.
+     *
+     * @param int|string $orderId
+     * @return array{pay_url: string, bank_code: string, qr_image: ?string}|null
+     */
+    private function createPay2sGateway(int|string $orderId, string $trackingCode, int $amount, ?string $preferredBankCode = null): ?array
     {
         $accessKey = config('services.pay2s.access_key');
         $secretKey = config('services.pay2s.secret_key');
@@ -279,7 +409,22 @@ class CheckoutController extends Controller
             }
 
             if (is_array($result) && (! isset($result['status']) || $result['status'] != false) && ! empty($result['payUrl'])) {
-                return $result['payUrl'];
+                $qrFromPay2s = null;
+                if (! empty($result['qrList'][0]['qrCode']) && is_string($result['qrList'][0]['qrCode'])) {
+                    $qrFromPay2s = $result['qrList'][0]['qrCode'];
+                } elseif (! empty($result['qrList'][0]['qrUrl']) && is_string($result['qrList'][0]['qrUrl'])) {
+                    $qrFromPay2s = $result['qrList'][0]['qrUrl'];
+                } elseif (! empty($result['qrCode']) && is_string($result['qrCode'])) {
+                    $qrFromPay2s = $result['qrCode'];
+                } elseif (! empty($result['qrUrl']) && is_string($result['qrUrl'])) {
+                    $qrFromPay2s = $result['qrUrl'];
+                }
+
+                return [
+                    'pay_url' => (string) $result['payUrl'],
+                    'bank_code' => strtoupper((string) $code),
+                    'qr_image' => $qrFromPay2s,
+                ];
             }
 
             Log::error("Pay2S create failed for bank {$code}: " . ($result['message'] ?? 'Unknown'), is_array($result) ? $result : []);

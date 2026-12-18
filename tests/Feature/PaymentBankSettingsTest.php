@@ -199,7 +199,12 @@ class PaymentBankSettingsTest extends TestCase
             'bank' => 'VCB',
         ]);
 
-        $response->assertRedirect('https://payment.pay2s.vn/pay/test-vcb');
+        $createdOrder = DB::table('orders')->latest('id')->first();
+        $this->assertNotNull($createdOrder);
+        $response->assertRedirect(route('checkout.payment', [
+            'code' => $createdOrder->tracking_code,
+            'bank' => 'VCB',
+        ]));
 
         Http::assertSent(function (Request $request): bool {
             if ($request->url() !== 'https://payment.pay2s.vn/v2/gateway/api/create') {
@@ -255,7 +260,12 @@ class PaymentBankSettingsTest extends TestCase
             'bank' => 'MBB',
         ]);
 
-        $response->assertRedirect('https://payment.pay2s.vn/pay/fallback-acb');
+        $createdOrder = DB::table('orders')->latest('id')->first();
+        $this->assertNotNull($createdOrder);
+        $response->assertRedirect(route('checkout.payment', [
+            'code' => $createdOrder->tracking_code,
+            'bank' => 'ACB',
+        ]));
 
         $pay2sRequests = Http::recorded(fn (Request $req) => $req->url() === 'https://payment.pay2s.vn/v2/gateway/api/create')->values();
         $this->assertCount(2, $pay2sRequests);
