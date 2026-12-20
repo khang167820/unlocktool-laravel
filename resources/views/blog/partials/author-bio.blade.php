@@ -5,7 +5,7 @@
     $bioSlug = $authorProfile['slug'] ?? null;
     $bioProfileUrl = $bioSlug ? \App\Support\CanonicalUrl::to('/tac-gia/' . $bioSlug) : null;
     $bioAboutUrl = \App\Support\CanonicalUrl::to('/gioi-thieu');
-    $bioAvatar = asset(ltrim($authorProfile['avatar'] ?? 'images/logo-opt.webp', '/'));
+    $bioAvatar = asset(ltrim($authorProfile['avatar'] ?? 'images/logo-opt.jpg', '/'));
     $bioShort = $authorProfile['short_bio'] ?? ($bioJobTitle . ' tại UnlockTool.us.');
 @endphp
 <div class="blog-author-bio" id="blog-author-bio">

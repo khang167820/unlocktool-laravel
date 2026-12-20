@@ -61,7 +61,7 @@
     "name": "UnlockTool.us",
     "alternateName": "Thuê UnlockTool Giá Rẻ Tự Động 24/7",
     "url": "https://unlocktool.us",
-    "logo": "https://unlocktool.us/images/logo.png",
+    "logo": "https://unlocktool.us/images/logo.jpg",
     "description": "Hệ thống cho thuê tài khoản UnlockTool tự động 24/7. Giá cạnh tranh từ 8.000đ, nhận tài khoản ngay 15 giây sau thanh toán.",
     "founder": {
         "@type": "Person",

@@ -32,7 +32,7 @@
             '@id' => rtrim($homeCanonical, '/') . '/#organization',
             'name' => 'UnlockTool.us',
             'url' => rtrim($homeCanonical, '/'),
-            'logo' => asset('images/logo.png'),
+            'logo' => asset('images/logo.jpg'),
             'founder' => $personEntities[0] ?? null,
             'employee' => $personEntities,
             'sameAs' => [

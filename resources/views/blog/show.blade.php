@@ -53,7 +53,7 @@
             'url' => $homeCanonical . '/',
             'logo' => [
                 '@type' => 'ImageObject',
-                'url' => $homeCanonical . '/images/logo.png',
+                'url' => $homeCanonical . '/images/logo.jpg',
             ],
         ],
         'datePublished' => $publishedCarbon->toIso8601String(),

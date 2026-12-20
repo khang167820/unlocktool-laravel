@@ -192,7 +192,7 @@
     <div class="header-container">
         <div class="header-row-1">
             <a href="{{ route('home') }}" class="logo-section">
-                <div class="logo-icon"><img src="{{ asset('images/logo-opt.webp') }}" alt="UnlockTool.us Logo" width="40" height="40" fetchpriority="high"></div>
+                <div class="logo-icon"><img src="{{ asset('images/logo-opt.jpg') }}" alt="UnlockTool.us Logo" width="40" height="40" fetchpriority="high"></div>
                 <div class="logo-text">
                     <span class="logo-title">UNLOCKTOOL.US</span>
                     <p class="logo-subtitle">Thuê tài khoản tự động 24/7</p>
