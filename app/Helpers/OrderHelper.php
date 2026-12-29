@@ -41,13 +41,26 @@ class OrderHelper
     }
 
     /**
-     * Get client IP address.
+     * Get client IP address (safely extracts first valid IP from proxy chain, bounded to 45 chars).
      */
     public static function getClientIP(): string
     {
-        return request()->header('X-Forwarded-For')
-            ?? request()->header('X-Real-IP')
-            ?? request()->ip();
+        $forwarded = request()->header('X-Forwarded-For');
+        if (is_string($forwarded) && trim($forwarded) !== '') {
+            foreach (explode(',', $forwarded) as $part) {
+                $candidate = trim($part);
+                if ($candidate !== '' && filter_var($candidate, FILTER_VALIDATE_IP)) {
+                    return substr($candidate, 0, 45);
+                }
+            }
+        }
+
+        $realIp = request()->header('X-Real-IP');
+        if (is_string($realIp) && trim($realIp) !== '' && filter_var(trim($realIp), FILTER_VALIDATE_IP)) {
+            return substr(trim($realIp), 0, 45);
+        }
+
+        return substr((string) (request()->ip() ?? '127.0.0.1'), 0, 45);
     }
 
     /**

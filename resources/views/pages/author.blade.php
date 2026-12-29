@@ -57,9 +57,10 @@
 @section('head')
 <style>
 .au-hero {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f172a 100%);
-    color: #fff;
-    padding: 44px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--gray-200);
+    color: var(--gray-900);
+    padding: 36px 20px;
 }
 .au-hero-inner {
     max-width: 980px;
@@ -69,18 +70,18 @@
     gap: 24px;
 }
 .au-avatar {
-    width: 96px;
-    height: 96px;
+    width: 92px;
+    height: 92px;
     border-radius: 50%;
     object-fit: cover;
-    border: 3px solid #60a5fa;
+    border: 3px solid var(--primary-100);
     flex-shrink: 0;
 }
-.au-breadcrumb { font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 8px; }
-.au-breadcrumb a { color: #93c5fd; text-decoration: none; }
-.au-name { font-size: 1.75rem; font-weight: 800; margin: 0 0 4px; }
-.au-role { font-size: 0.95rem; color: #93c5fd; font-weight: 700; margin-bottom: 10px; }
-.au-bio { font-size: 0.92rem; color: rgba(255,255,255,0.85); line-height: 1.68; margin-bottom: 14px; }
+.au-breadcrumb { font-size: 13px; color: var(--gray-500); margin-bottom: 8px; }
+.au-breadcrumb a { color: var(--primary); font-weight: 600; text-decoration: none; }
+.au-name { font-size: 1.65rem; font-weight: 800; color: var(--gray-900); margin: 0 0 4px; }
+.au-role { font-size: 0.92rem; color: var(--primary); font-weight: 700; margin-bottom: 10px; }
+.au-bio { font-size: 0.9rem; color: var(--gray-600); line-height: 1.68; margin-bottom: 14px; }
 .au-links { display: flex; gap: 10px; flex-wrap: wrap; }
 .au-link-pill {
     display: inline-flex;
@@ -88,9 +89,9 @@
     gap: 6px;
     padding: 7px 14px;
     border-radius: 999px;
-    background: rgba(255,255,255,0.12);
-    border: 1px solid rgba(255,255,255,0.22);
-    color: #fff !important;
+    background: var(--primary-50);
+    border: 1px solid var(--primary-100);
+    color: var(--primary-dark) !important;
     font-size: 0.8rem;
     font-weight: 700;
     text-decoration: none !important;

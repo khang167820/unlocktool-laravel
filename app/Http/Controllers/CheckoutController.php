@@ -15,18 +15,46 @@ use Illuminate\Support\Facades\Log;
 class CheckoutController extends Controller
 {
     /**
-     * Show checkout confirmation page.
+     * Show checkout confirmation page (supports POST from package selector & GET on refresh/error back).
      */
     public function show(Request $request)
     {
-        $request->validate(['price_id' => 'required|integer']);
+        $rawPriceId = $request->input('price_id');
+        if ($rawPriceId === null || $rawPriceId === '') {
+            $rawPriceId = $request->hasSession() ? $request->session()->get('checkout_price_id') : null;
+        }
 
-        $price = Price::findOrFail($request->price_id);
+        if ($rawPriceId === null || $rawPriceId === '' || ! is_numeric($rawPriceId)) {
+            if ($request->isMethod('get')) {
+                return redirect()->route('home');
+            }
+            $request->validate(['price_id' => 'required|integer']);
+        }
+
+        $price = Price::find((int) $rawPriceId);
+        if (! $price) {
+            if ($request->hasSession()) {
+                $request->session()->forget('checkout_price_id');
+            }
+            if ($request->isMethod('get')) {
+                return redirect()->route('home')->with('error', 'Gói thuê không tồn tại hoặc đã thay đổi.');
+            }
+            abort(404);
+        }
+
+        if ($request->hasSession()) {
+            $request->session()->put('checkout_price_id', (int) $price->id);
+            if ($request->filled('bank')) {
+                $request->session()->put('checkout_bank', strtoupper(trim((string) $request->input('bank'))));
+            }
+        }
 
         $accountsAvailable = \App\Models\Account::available()->count() > 0;
         $availableBanks = OrderHelper::getAvailableBanks();
+        $preferredBank = $request->input('bank')
+            ?? ($request->hasSession() ? $request->session()->get('checkout_bank') : null);
         $selectedBank = $availableBanks !== []
-            ? OrderHelper::getBankInfo($request->input('bank'))
+            ? OrderHelper::getBankInfo($preferredBank)
             : null;
 
         return view('checkout', [
@@ -79,12 +107,16 @@ class CheckoutController extends Controller
         // 4. Check if there are available accounts BEFORE creating order
         $availableCount = \App\Models\Account::available()->count();
 
+        if ($request->hasSession()) {
+            $request->session()->put('checkout_price_id', (int) $price->id);
+        }
+
         if ($availableCount === 0) {
-            return back()->with('error', 'Hiện tại đã hết tài khoản trống. Vui lòng liên hệ admin Zalo 0777333763 để cấp thêm tài khoản.');
+            return back()->withInput()->with('error', 'Hiện tại đã hết tài khoản trống. Vui lòng liên hệ admin Zalo 0777333763 để cấp thêm tài khoản.');
         }
 
         if (OrderHelper::getAvailableBanks() === []) {
-            return back()->with('error', 'Hệ thống tạm thời chưa bật ngân hàng nhận tiền. Vui lòng liên hệ admin.');
+            return back()->withInput()->with('error', 'Hệ thống tạm thời chưa bật ngân hàng nhận tiền. Vui lòng liên hệ admin.');
         }
 
         $selectedBank = OrderHelper::getBankInfo($request->input('bank'));
@@ -128,7 +160,7 @@ class CheckoutController extends Controller
 
         if (! $gateway) {
             DB::table('orders')->where('id', $orderId)->delete();
-            return back()->with('error', 'Tạo link thanh toán thất bại. Vui lòng thử lại.');
+            return back()->withInput()->with('error', 'Tạo link thanh toán thất bại. Vui lòng thử lại.');
         }
 
         if ($request->hasSession()) {

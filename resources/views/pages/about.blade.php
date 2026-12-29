@@ -65,16 +65,17 @@
 @section('head')
 <style>
 .ab-hero {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0f172a 100%);
-    color: #fff;
-    padding: 48px 20px 44px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--gray-200);
+    color: var(--gray-900);
+    padding: 36px 20px 32px;
     text-align: center;
 }
 .ab-hero-inner { max-width: 860px; margin: 0 auto; }
-.ab-breadcrumb { font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 14px; }
-.ab-breadcrumb a { color: #93c5fd; text-decoration: none; }
-.ab-title { font-size: clamp(1.6rem, 3.2vw, 2.25rem); font-weight: 800; margin-bottom: 12px; line-height: 1.3; }
-.ab-sub { font-size: 15px; color: rgba(255,255,255,0.82); line-height: 1.7; max-width: 720px; margin: 0 auto; }
+.ab-breadcrumb { font-size: 13px; color: var(--gray-500); margin-bottom: 12px; }
+.ab-breadcrumb a { color: var(--primary); font-weight: 600; text-decoration: none; }
+.ab-title { font-size: clamp(1.5rem, 3vw, 2.05rem); font-weight: 800; color: var(--gray-900); margin-bottom: 10px; line-height: 1.3; }
+.ab-sub { font-size: 14.5px; color: var(--gray-600); line-height: 1.7; max-width: 720px; margin: 0 auto; }
 
 .ab-wrap { max-width: 1120px; margin: 0 auto; padding: 40px 20px 64px; }
 .ab-sec-title { font-size: 1.4rem; font-weight: 800; color: #0f172a; margin-bottom: 8px; }
@@ -150,29 +151,30 @@
 .ab-member-links a:hover { text-decoration: underline; }
 
 .ab-cta-box {
-    background: linear-gradient(135deg, #0f172a, #1e3a8a);
+    background: linear-gradient(135deg, #1E3A8A, #2563EB);
     color: #fff;
     border-radius: 18px;
     padding: 32px 24px;
     text-align: center;
 }
-.ab-cta-box h2 { font-size: 1.35rem; font-weight: 800; margin-bottom: 8px; }
-.ab-cta-box p { font-size: 0.92rem; color: rgba(255,255,255,0.8); margin-bottom: 20px; }
+.ab-cta-box h2 { font-size: 1.35rem; font-weight: 800; color: #fff; margin-bottom: 8px; }
+.ab-cta-box p { font-size: 0.92rem; color: #DBEAFE; margin-bottom: 20px; }
 .ab-cta-btns { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .ab-cta-primary {
-    background: linear-gradient(135deg, #16a34a, #15803d);
+    background: var(--cta);
     color: #fff !important;
-    padding: 12px 26px;
-    border-radius: 999px;
-    font-weight: 700;
+    padding: 11px 24px;
+    border-radius: 11px;
+    font-weight: 800;
     text-decoration: none !important;
+    box-shadow: 0 6px 18px rgba(234, 88, 12, 0.35);
 }
 .ab-cta-secondary {
-    background: rgba(255,255,255,0.12);
-    border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.28);
     color: #fff !important;
-    padding: 12px 24px;
-    border-radius: 999px;
+    padding: 11px 22px;
+    border-radius: 11px;
     font-weight: 700;
     text-decoration: none !important;
 }

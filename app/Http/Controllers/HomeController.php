@@ -13,7 +13,7 @@ class HomeController extends Controller
 {
     public function index(Request $request)
     {
-        if ($request->hasSession()) {
+        if ($request->hasSession() && \Illuminate\Support\Facades\Schema::hasTable('orders')) {
             $pendingCode = $request->session()->get('pending_order_redirect');
             if (is_string($pendingCode) && $pendingCode !== '') {
                 $pendingOrder = Order::where('tracking_code', $pendingCode)->first();
@@ -28,25 +28,37 @@ class HomeController extends Controller
         }
 
         // Get all prices and apply night discount
-        $allPrices = Price::orderBy('hours', 'asc')->get();
-        foreach ($allPrices as $price) {
-            $price->effective_price = $price->getEffectivePrice();
-            $price->is_night = $price->isNightTime();
+        $allPrices = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('prices')) {
+            $allPrices = Price::orderBy('hours', 'asc')->get();
+            foreach ($allPrices as $price) {
+                $price->effective_price = $price->getEffectivePrice();
+                $price->is_night = $price->isNightTime();
+            }
         }
 
         // Get accounts list - available first, then by ID
-        $accounts = Account::select('accounts.*', DB::raw('
-            (SELECT MAX(o.expires_at) FROM orders o 
-             WHERE o.account_id = accounts.id 
-             AND o.status IN ("completed","paid")) as active_expires_at
-        '))
-        ->orderByRaw('CASE WHEN is_available = 1 THEN 0 ELSE 1 END')
-        ->orderBy('id', 'asc')
-        ->limit(100)
-        ->get();
+        $accounts = collect();
+        $availableCount = 0;
+        if (\Illuminate\Support\Facades\Schema::hasTable('accounts')) {
+            $hasOrdersTable = \Illuminate\Support\Facades\Schema::hasTable('orders');
+            $accountsQuery = Account::select('accounts.*');
+            if ($hasOrdersTable) {
+                $accountsQuery->addSelect(DB::raw('
+                    (SELECT MAX(o.expires_at) FROM orders o 
+                     WHERE o.account_id = accounts.id 
+                     AND o.status IN (\'completed\',\'paid\')) as active_expires_at
+                '));
+            }
+            $accounts = $accountsQuery
+                ->orderByRaw('CASE WHEN is_available = 1 THEN 0 ELSE 1 END')
+                ->orderBy('id', 'asc')
+                ->limit(100)
+                ->get();
 
-        // Count genuinely available accounts (excluding notes & active PC cooldowns)
-        $availableCount = Account::available()->count();
+            // Count genuinely available accounts (excluding notes & active PC cooldowns)
+            $availableCount = Account::available()->count();
+        }
 
         // Featured Topic Cluster guides for internal linking from Homepage
         $featuredGuides = collect();
@@ -64,13 +76,16 @@ class HomeController extends Controller
         }
 
         // Recent orders (by IP, last 30 days)
-        $userIp = OrderHelper::getClientIP();
-        $recentOrders = Order::with('account')
-            ->where('ip_address', $userIp)
-            ->where('created_at', '>=', now()->subDays(30))
-            ->orderBy('created_at', 'desc')
-            ->limit(10)
-            ->get();
+        $recentOrders = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('orders')) {
+            $userIp = OrderHelper::getClientIP();
+            $recentOrders = Order::with('account')
+                ->where('ip_address', $userIp)
+                ->where('created_at', '>=', now()->subDays(30))
+                ->orderBy('created_at', 'desc')
+                ->limit(10)
+                ->get();
+        }
 
         return view('welcome', compact(
             'allPrices', 'accounts', 'availableCount', 'recentOrders', 'featuredGuides'

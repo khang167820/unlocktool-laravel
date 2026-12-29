@@ -18,8 +18,8 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/gioi-thieu', [\App\Http\Controllers\LandingPageController::class, 'about'])->name('pages.about');
 Route::get('/tac-gia/{slug}', [\App\Http\Controllers\LandingPageController::class, 'author'])->name('pages.author');
 
-// Checkout flow
-Route::post('/checkout', [CheckoutController::class, 'show'])->name('checkout.show');
+// Checkout flow (GET supported via session/query so refresh & validation redirect never hit 405)
+Route::match(['get', 'post'], '/checkout', [CheckoutController::class, 'show'])->name('checkout.show');
 Route::post('/create-order', [CheckoutController::class, 'create'])->name('checkout.create');
 Route::get('/payment/{code}', [CheckoutController::class, 'payment'])->name('checkout.payment');
 

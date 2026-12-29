@@ -80,99 +80,261 @@
 @if($posts->nextPageUrl())
 <link rel="next" href="{{ $posts->nextPageUrl() }}">
 @endif
+<style>
+.bl-header-band {
+    background: var(--surface);
+    border-bottom: 1px solid var(--gray-200);
+    padding: 32px 0 26px;
+}
+.bl-head-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+.bl-badge {
+    display: inline-block;
+    padding: 4px 11px;
+    border-radius: var(--radius-full);
+    background: var(--primary-50);
+    color: var(--primary);
+    font-size: 11.5px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+.bl-title {
+    font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+    font-weight: 800;
+    color: var(--gray-900);
+    margin: 0 0 6px;
+}
+.bl-desc {
+    font-size: 13.5px;
+    color: var(--gray-500);
+    margin: 0;
+}
+.bl-search-form {
+    display: flex;
+    align-items: center;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-300);
+    border-radius: 11px;
+    padding: 3px 3px 3px 12px;
+    width: 320px;
+    max-width: 100%;
+}
+.bl-search-form:focus-within {
+    background: var(--white);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+.bl-search-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: var(--gray-900);
+    outline: none;
+    min-width: 0;
+}
+.bl-search-btn {
+    height: 32px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 8px;
+    background: var(--primary);
+    color: var(--white);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.bl-main {
+    padding: 24px 0 60px;
+}
+.bl-categories {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+.bl-cat-pill {
+    padding: 6px 14px;
+    background: var(--surface);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-full);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--gray-700) !important;
+    text-decoration: none !important;
+    transition: all 0.15s ease;
+}
+.bl-cat-pill:hover {
+    border-color: var(--primary-200);
+    color: var(--primary) !important;
+}
+.bl-cat-pill.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--white) !important;
+}
+.bl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+.bl-card {
+    background: var(--surface);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-xs);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.bl-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--primary-200);
+}
+.bl-card-thumb {
+    height: 175px;
+    background: linear-gradient(135deg, var(--primary-50) 0%, var(--primary-100) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-bottom: 1px solid var(--gray-100);
+    color: var(--primary);
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+}
+.bl-card-body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+.bl-card-cat {
+    align-self: flex-start;
+    background: var(--primary-50);
+    color: var(--primary);
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    font-size: 11.5px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+.bl-card-title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--gray-900);
+    margin-bottom: 8px;
+    line-height: 1.42;
+}
+.bl-card-title a {
+    color: inherit;
+    text-decoration: none;
+}
+.bl-card-title a:hover {
+    color: var(--primary);
+}
+.bl-card-excerpt {
+    font-size: 13px;
+    color: var(--gray-500);
+    line-height: 1.6;
+    margin-bottom: 14px;
+    flex: 1;
+}
+.bl-card-meta {
+    padding-top: 12px;
+    border-top: 1px solid var(--gray-100);
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--gray-400);
+    font-family: var(--font-mono);
+}
+.bl-pagination {
+    margin-top: 28px;
+    display: flex;
+    justify-content: center;
+}
+@media (max-width: 960px) {
+    .bl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+    .bl-grid { grid-template-columns: 1fr; }
+    .bl-search-form { width: 100%; }
+}
+</style>
 @endsection
 
 @section('content')
-<style>
-.blog-hero { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 50%, #8b5cf6 100%); padding: 50px 0; color: #fff; }
-.blog-hero-title { font-size: 2rem; font-weight: 800; margin-bottom: 10px; }
-.blog-hero-desc { font-size: 16px; opacity: 0.9; }
-.blog-content { background: #f8fafc; padding: 40px 0 80px; }
-.blog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 24px; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
-.blog-card { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.08); transition: all 0.3s; }
-.blog-card:hover { transform: translateY(-4px); box-shadow: 0 8px 25px rgba(0,0,0,0.12); }
-.blog-card-img { height: 200px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 48px; }
-.blog-card-body { padding: 24px; }
-.blog-card-cat { display: inline-block; background: #eff6ff; color: #2563eb; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-bottom: 12px; }
-.blog-card-title { font-size: 1.1rem; font-weight: 700; color: #1f2937; margin-bottom: 8px; line-height: 1.4; }
-.blog-card-title a { color: inherit; text-decoration: none; }
-.blog-card-title a:hover { color: #3b82f6; }
-.blog-card-excerpt { font-size: 14px; color: #6b7280; line-height: 1.6; margin-bottom: 16px; }
-.blog-card-meta { display: flex; gap: 16px; font-size: 12px; color: #94a3b8; }
-.blog-categories { display: flex; gap: 8px; flex-wrap: wrap; max-width: 1200px; margin: 0 auto 24px; padding: 0 20px; }
-.blog-cat-pill { padding: 8px 16px; background: #fff; border: 1px solid #e5e7eb; border-radius: 20px; font-size: 13px; font-weight: 600; color: #374151; text-decoration: none; transition: all 0.2s; }
-.blog-cat-pill:hover, .blog-cat-pill.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
-.blog-search { max-width: 1200px; margin: 0 auto 24px; padding: 0 20px; }
-.blog-search-form { display: flex; background: #fff; border-radius: 12px; border: 2px solid #e5e7eb; overflow: hidden; max-width: 400px; }
-.blog-search-input { flex: 1; padding: 10px 16px; border: none; font-size: 14px; outline: none; }
-.blog-search-btn { padding: 10px 20px; background: #3b82f6; color: #fff; border: none; font-weight: 600; cursor: pointer; }
-.blog-pagination { max-width: 1200px; margin: 24px auto 0; padding: 0 20px; display: flex; justify-content: center; }
-@media (max-width: 768px) { .blog-grid { grid-template-columns: 1fr; } .blog-hero-title { font-size: 1.5rem; } }
-</style>
+<section class="bl-header-band">
+    <div class="ut-container bl-head-row">
+        <div>
+            <span class="bl-badge">Thư Viện Kỹ Thuật GSM</span>
+            <h1 class="bl-title">{{ $blogCategory ? "Chuyên mục: {$blogCategory}" : 'Hướng Dẫn UnlockTool & Phần Mềm GSM' }}</h1>
+            <p class="bl-desc">Tài liệu cài Driver, xóa FRP Samsung, MiCloud Xiaomi &amp; xử lý lỗi thực chiến dành cho thợ kỹ thuật</p>
+        </div>
 
-<section class="blog-hero">
-    <div style="max-width: 1200px; margin: 0 auto; padding: 0 20px;">
-        <h1 class="blog-hero-title">📝 {{ $blogCategory ? "Bài viết {$blogCategory}" : 'Blog UnlockTool' }}</h1>
-        <p class="blog-hero-desc">Hướng dẫn, kinh nghiệm và tin tức về UnlockTool dành cho kỹ thuật viên điện thoại</p>
+        <form class="bl-search-form" action="{{ route('blog.index') }}" method="GET">
+            <label for="blog-search-input" class="sr-only">Tìm bài viết</label>
+            <input id="blog-search-input" type="search" name="search" class="bl-search-input" placeholder="Tìm bài hướng dẫn..." value="{{ request('search') }}">
+            <button type="submit" class="bl-search-btn">Tìm</button>
+        </form>
     </div>
 </section>
 
-<section class="blog-content">
-    <!-- Search -->
-    <div class="blog-search">
-        <form class="blog-search-form" action="{{ route('blog.index') }}" method="GET">
-            <label for="blog-search-input" class="sr-only">Tìm bài viết</label>
-            <input id="blog-search-input" type="search" name="search" class="blog-search-input" placeholder="Tìm bài viết..." value="{{ request('search') }}">
-            <button type="submit" class="blog-search-btn">🔍</button>
-        </form>
-    </div>
-    
-    <!-- Categories -->
-    @if($categories->isNotEmpty())
-    <div class="blog-categories">
-        <a href="{{ route('blog.index') }}" class="blog-cat-pill {{ !$blogCategory ? 'active' : '' }}">Tất cả</a>
-        @foreach($categories as $cat)
-        <a href="{{ route('blog.category', $cat->category) }}" class="blog-cat-pill {{ $blogCategory === $cat->category ? 'active' : '' }}">
-            {{ $cat->category }} ({{ $cat->count }})
-        </a>
-        @endforeach
-    </div>
-    @endif
-    
-    <!-- Posts Grid -->
-    <div class="blog-grid">
-        @forelse($posts as $post)
-        <article class="blog-card">
-            <div class="blog-card-img">
-                @if($post->image)
-                    <img src="{{ $post->image }}" alt="{{ $post->title }}" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;">
-                @else
-                    📄
-                @endif
+<section class="bl-main">
+    <div class="ut-container">
+        @if($categories->isNotEmpty())
+            <div class="bl-categories">
+                <a href="{{ route('blog.index') }}" class="bl-cat-pill {{ !$blogCategory ? 'active' : '' }}">Tất cả bài viết</a>
+                @foreach($categories as $cat)
+                    <a href="{{ route('blog.category', $cat->category) }}" class="bl-cat-pill {{ $blogCategory === $cat->category ? 'active' : '' }}">
+                        {{ $cat->category }} ({{ $cat->count }})
+                    </a>
+                @endforeach
             </div>
-            <div class="blog-card-body">
-                <span class="blog-card-cat">{{ $post->category }}</span>
-                <h2 class="blog-card-title">
-                    <a href="{{ route('blog.show', $post->slug) }}">{{ str_ireplace('Thuetaikhoan.net', 'UnlockTool.us', $post->title) }}</a>
-                </h2>
-                <p class="blog-card-excerpt">{{ Str::limit(strip_tags($post->excerpt ?: $post->content), 120) }}</p>
-                <div class="blog-card-meta">
-                    <span>📅 {{ \Carbon\Carbon::parse($post->created_at)->format('d/m/Y') }}</span>
-                    <span>👁 {{ number_format($post->views) }} lượt xem</span>
+        @endif
+
+        <div class="bl-grid">
+            @forelse($posts as $post)
+                <article class="bl-card">
+                    <a href="{{ route('blog.show', $post->slug) }}" class="bl-card-thumb">
+                        @if($post->image)
+                            <img src="{{ $post->image }}" alt="{{ $post->title }}" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;">
+                        @else
+                            <span>UNLOCKTOOL GUIDE</span>
+                        @endif
+                    </a>
+                    <div class="bl-card-body">
+                        <span class="bl-card-cat">{{ $post->category }}</span>
+                        <h2 class="bl-card-title">
+                            <a href="{{ route('blog.show', $post->slug) }}">{{ str_ireplace('Thuetaikhoan.net', 'UnlockTool.us', $post->title) }}</a>
+                        </h2>
+                        <p class="bl-card-excerpt">{{ Str::limit(strip_tags($post->excerpt ?: $post->content), 120) }}</p>
+                        <div class="bl-card-meta">
+                            <span>{{ \Carbon\Carbon::parse($post->created_at)->format('d/m/Y') }}</span>
+                            <span>{{ number_format($post->views) }} lượt xem</span>
+                        </div>
+                    </div>
+                </article>
+            @empty
+                <div style="grid-column: 1/-1; text-align: center; padding: 52px 20px; background: var(--surface); border: 1px solid var(--gray-200); border-radius: 16px;">
+                    <h3 style="font-size: 1.05rem; font-weight: 800; margin-bottom: 6px;">Không tìm thấy bài viết phù hợp</h3>
+                    <p style="font-size: 13.5px; color: var(--gray-500);">Vui lòng thử từ khóa khác hoặc xem toàn bộ danh mục.</p>
                 </div>
-            </div>
-        </article>
-        @empty
-        <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; color: #64748b;">
-            <div style="font-size: 48px; margin-bottom: 16px;">📝</div>
-            <h3 style="color: #1f2937; margin-bottom: 8px;">Chưa có bài viết</h3>
-            <p>Vui lòng quay lại sau để xem nội dung mới.</p>
+            @endforelse
         </div>
-        @endforelse
+
+        @if($posts->hasPages())
+            <div class="bl-pagination">{{ $posts->links() }}</div>
+        @endif
     </div>
-    
-    @if($posts->hasPages())
-    <div class="blog-pagination">{{ $posts->links() }}</div>
-    @endif
 </section>
 @endsection

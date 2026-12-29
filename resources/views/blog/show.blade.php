@@ -118,19 +118,19 @@
 
 @section('content')
 <style>
-.blog-post-hero { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 50%, #8b5cf6 100%); padding: 60px 0; color: #fff; }
-.blog-post-hero .container { max-width: 900px; }
-.blog-breadcrumb { display: flex; gap: 8px; font-size: 14px; margin-bottom: 20px; opacity: 0.9; flex-wrap: wrap; }
-.blog-breadcrumb a { color: #fff; text-decoration: none; }
-.blog-post-category { display: inline-block; background: rgba(255,255,255,0.2); padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; margin-bottom: 16px; backdrop-filter: blur(6px); }
-.blog-post-title { font-size: 2.2rem; font-weight: 800; line-height: 1.3; margin-bottom: 20px; text-shadow: 0 2px 8px rgba(0,0,0,0.15); }
-.blog-post-meta { display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; opacity: 0.9; }
-.blog-post-content { background: #f8fafc; padding: 50px 0 80px; }
-.blog-post-wrapper { display: grid; grid-template-columns: 1fr 300px; gap: 40px; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+.blog-post-hero { background: var(--surface); border-bottom: 1px solid var(--gray-200); padding: 34px 0 28px; color: var(--gray-900); }
+.blog-post-hero .container { max-width: 1220px; }
+.blog-breadcrumb { display: flex; gap: 8px; font-size: 13px; margin-bottom: 14px; color: var(--gray-500); flex-wrap: wrap; }
+.blog-breadcrumb a { color: var(--primary); font-weight: 600; text-decoration: none; }
+.blog-post-category { display: inline-block; background: var(--primary-50); color: var(--primary); padding: 4px 13px; border-radius: 999px; font-size: 12px; font-weight: 700; margin-bottom: 12px; }
+.blog-post-title { font-size: clamp(1.5rem, 2.8vw, 2.05rem); font-weight: 800; line-height: 1.3; margin-bottom: 14px; color: var(--gray-900); max-width: 880px; }
+.blog-post-meta { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--gray-500); }
+.blog-post-content { background: var(--bg-page); padding: 28px 0 64px; }
+.blog-post-wrapper { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; max-width: 1220px; margin: 0 auto; padding: 0 20px; }
 @media (max-width: 900px) { .blog-post-wrapper { grid-template-columns: 1fr; } }
 
-/* Article Premium Styles */
-.blog-article { background: #fff; border-radius: 16px; padding: 40px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); overflow-x: hidden; word-wrap: break-word; min-width: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+/* Article Unified Typography (Inter + JetBrains Mono) */
+.blog-article { background: var(--surface); border: 1px solid var(--gray-200); border-radius: 18px; padding: 34px; box-shadow: var(--shadow-xs); overflow-x: hidden; word-wrap: break-word; min-width: 0; font-family: var(--font-sans); }
 .blog-article h2 { font-size: 1.5rem; font-weight: 800; color: #1e293b; margin: 36px 0 16px; padding: 16px 20px; background: linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%); border-left: 4px solid #3b82f6; border-radius: 0 12px 12px 0; }
 .blog-article h2:first-of-type { margin-top: 0; }
 .blog-article h3 { font-size: 1.2rem; font-weight: 700; color: #1e40af; margin: 28px 0 12px; padding-left: 14px; border-left: 3px solid #60a5fa; }
@@ -139,7 +139,7 @@
 .blog-article strong { color: #1e293b; font-weight: 700; }
 .blog-article ul, .blog-article ol { margin: 18px 0; padding-left: 0; list-style: none; }
 .blog-article ul li { font-size: 16px; line-height: 1.8; color: #374151; margin-bottom: 10px; padding: 8px 12px 8px 36px; position: relative; background: #f8fafc; border-radius: 8px; border-left: 3px solid #3b82f6; }
-.blog-article ul li::before { content: '✅'; position: absolute; left: 10px; top: 8px; font-size: 14px; }
+.blog-article ul li::before { content: '•'; position: absolute; left: 14px; top: 7px; font-size: 18px; font-weight: 800; color: var(--primary); }
 .blog-article ol { counter-reset: step; }
 .blog-article ol li { font-size: 16px; line-height: 1.8; color: #374151; margin-bottom: 10px; padding: 8px 12px 8px 42px; position: relative; background: #fefce8; border-radius: 8px; border-left: 3px solid #f59e0b; counter-increment: step; }
 .blog-article ol li::before { content: counter(step); position: absolute; left: 8px; top: 6px; width: 26px; height: 26px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; border-radius: 50%; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
@@ -174,13 +174,13 @@
 .blog-share-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
 .blog-share-btn.facebook { background: #1877f2; color: #fff; }
 .blog-share-btn.copy { background: #f3f4f6; color: #374151; }
-.blog-sidebar { position: sticky; top: 20px; }
-.sidebar-box { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); margin-bottom: 24px; }
-.sidebar-title { font-size: 1rem; font-weight: 700; color: #1f2937; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #3b82f6; }
-.related-post { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f3f4f6; text-decoration: none; transition: all 0.2s; }
+.blog-sidebar { position: sticky; top: 115px; }
+.sidebar-box { background: var(--surface); border: 1px solid var(--gray-200); border-radius: 16px; padding: 20px; box-shadow: var(--shadow-xs); margin-bottom: 18px; }
+.sidebar-title { font-size: 0.96rem; font-weight: 800; color: var(--gray-900); margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid var(--primary); }
+.related-post { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--gray-100); text-decoration: none; transition: all 0.15s; align-items: center; }
 .related-post:last-child { border-bottom: none; }
-.related-post:hover { padding-left: 6px; }
-.related-post-img { width: 60px; height: 45px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; }
+.related-post:hover { padding-left: 4px; }
+.related-post-img { width: 38px; height: 38px; background: var(--primary-50); border: 1px solid var(--primary-100); border-radius: 9px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 13px; font-weight: 800; }
 .related-post-title { font-size: 13px; font-weight: 600; color: #374151; line-height: 1.4; }
 .related-post:hover .related-post-title { color: #3b82f6; }
 .post-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 30px; padding-top: 30px; border-top: 1px solid #e5e7eb; }
@@ -304,11 +304,11 @@
         <span class="blog-post-category">{{ $post->category }}</span>
         <h1 class="blog-post-title">{{ $post->title }}</h1>
         <div class="blog-post-meta">
-            <span>📅 <time datetime="{{ $publishedCarbon->toIso8601String() }}">{{ $publishedCarbon->format('d/m/Y') }}</time></span>
-            <span>✍️ <a href="{{ $authorUrl }}" style="color:#fff;text-decoration:underline;font-weight:700;">{{ $authorName }}</a></span>
-            <span>👁 {{ number_format($post->views) }} lượt xem</span>
+            <span>Ngày đăng: <time datetime="{{ $publishedCarbon->toIso8601String() }}" class="mono-num">{{ $publishedCarbon->format('d/m/Y') }}</time></span>
+            <span>Tác giả: <a href="{{ $authorUrl }}" style="color:var(--primary);text-decoration:underline;font-weight:700;">{{ $authorName }}</a></span>
+            <span class="mono-num">{{ number_format($post->views) }} lượt xem</span>
             @php $readingTime = max(1, (int) ceil($wordCount / 200)); @endphp
-            <span>⏱️ {{ $readingTime }} phút đọc</span>
+            <span class="mono-num">{{ $readingTime }} phút đọc</span>
         </div>
     </div>
 </section>
@@ -380,34 +380,34 @@
         
         <!-- Sidebar -->
         <aside class="blog-sidebar">
-            <div class="sidebar-box" style="background: linear-gradient(135deg, #f97316, #ea580c); color: #fff;">
-                <h3 style="font-size: 1.1rem; margin-bottom: 10px;">🔓 Thuê UnlockTool Tự Động</h3>
-                <p style="font-size: 14px; opacity: 0.92; margin-bottom: 16px;">Chỉ từ 8.000đ / 6 giờ — Thanh toán VietQR nhận tài khoản ngay sau 15 giây!</p>
-                <a href="{{ url('/#account-table') }}" style="display: block; background: #fff; color: #ea580c; padding: 12px; text-align: center; border-radius: 10px; font-weight: 700; text-decoration: none;">Thuê tài khoản ngay →</a>
+            <div class="sidebar-box" style="background: linear-gradient(135deg, #1E3A8A, #2563EB); border-color: #1D4ED8; color: #fff;">
+                <h3 style="font-size: 1.05rem; font-weight: 800; color: #fff; margin-bottom: 8px;">Thuê UnlockTool Tự Động 24/7</h3>
+                <p style="font-size: 13px; color: #DBEAFE; margin-bottom: 14px; line-height: 1.55;">Chỉ từ 8.000đ / 6 giờ — Quét VietQR nhận tài khoản ngay sau 10 giây!</p>
+                <a href="{{ url('/#bang-tai-khoan') }}" style="display: block; background: #EA580C; color: #fff; padding: 11px; text-align: center; border-radius: 10px; font-weight: 800; font-size: 13px; text-decoration: none;">Thuê tài khoản ngay →</a>
             </div>
 
             <div class="sidebar-box">
-                <h3 class="sidebar-title">📌 Tài liệu cần thiết</h3>
+                <h3 class="sidebar-title">Tài liệu cần thiết</h3>
                 <a href="{{ url('/blog/tai-unlocktool') }}" class="related-post">
-                    <div class="related-post-img">📥</div>
+                    <div class="related-post-img">01</div>
                     <div class="related-post-title">Tải UnlockTool bản mới nhất chính thức</div>
                 </a>
                 <a href="{{ url('/blog/cai-driver-unlocktool') }}" class="related-post">
-                    <div class="related-post-img">🔌</div>
+                    <div class="related-post-img">02</div>
                     <div class="related-post-title">Cài đặt Full USB Driver Samsung, Qualcomm, MTK</div>
                 </a>
                 <a href="{{ url('/blog/loi-unlocktool') }}" class="related-post">
-                    <div class="related-post-img">🛠️</div>
+                    <div class="related-post-img">03</div>
                     <div class="related-post-title">Cách khắc phục lỗi UnlockTool thường gặp</div>
                 </a>
             </div>
             
             @if($relatedPosts->isNotEmpty())
             <div class="sidebar-box">
-                <h3 class="sidebar-title">📰 Bài viết liên quan</h3>
+                <h3 class="sidebar-title">Bài viết liên quan</h3>
                 @foreach($relatedPosts as $related)
                 <a href="{{ route('blog.show', $related->slug) }}" class="related-post">
-                    <div class="related-post-img">📄</div>
+                    <div class="related-post-img">→</div>
                     <div class="related-post-title">{{ Str::limit($related->title, 60) }}</div>
                 </a>
                 @endforeach
@@ -416,13 +416,13 @@
             
             @if(isset($popularPosts) && $popularPosts->isNotEmpty())
             <div class="sidebar-box">
-                <h3 class="sidebar-title">🔥 Bài viết phổ biến</h3>
+                <h3 class="sidebar-title">Bài viết đọc nhiều</h3>
                 @foreach($popularPosts as $index => $popular)
                 <a href="{{ route('blog.show', $popular->slug) }}" class="popular-post">
-                    <span class="popular-rank">{{ $index + 1 }}</span>
+                    <span class="popular-rank mono-num">{{ $index + 1 }}</span>
                     <div>
                         <div class="popular-title">{{ Str::limit($popular->title, 55) }}</div>
-                        <div class="popular-views">👁 {{ number_format($popular->views) }} lượt xem</div>
+                        <div class="popular-views mono-num">{{ number_format($popular->views) }} lượt xem</div>
                     </div>
                 </a>
                 @endforeach
