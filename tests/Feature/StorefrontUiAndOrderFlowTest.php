@@ -112,17 +112,18 @@ class StorefrontUiAndOrderFlowTest extends TestCase
             ->assertSee('MDM FixTool')
             ->assertSee('CF Tools')
             ->assertSee('TFM Pro Tool')
+            ->assertSee('360 Tool')
             ->assertSee('Borneo')
             ->assertSee('"@type":"Product"', false)
             ->assertSee('"@type": "FAQPage"', false);
 
         $html = (string) $res->getContent();
         preg_match_all('/class="service-card\b/', $html, $cardMatches);
-        $this->assertCount(27, $cardMatches[0], 'Homepage service strip must render all 27 service cards in SSR HTML.');
+        $this->assertCount(28, $cardMatches[0], 'Homepage service strip must render all 28 service cards in SSR HTML.');
 
         preg_match_all('~images/services/[a-z0-9._-]+\.webp~i', $html, $imgMatches);
         $uniqueLogos = array_unique($imgMatches[0]);
-        $this->assertCount(27, $uniqueLogos);
+        $this->assertCount(28, $uniqueLogos);
         foreach ($uniqueLogos as $relLogo) {
             $this->assertFileExists(public_path($relLogo), "Missing service logo asset: {$relLogo}");
         }
