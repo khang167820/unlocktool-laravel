@@ -107,22 +107,18 @@ class StorefrontUiAndOrderFlowTest extends TestCase
 
         $res = $this->get('/');
         $res->assertOk()
-            ->assertSee('family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap', false)
-            ->assertDontSee('display=optional', false)
-            ->assertSee('id="heroQuickRentForm"', false)
-            ->assertSee('id="serviceStoreGrid"', false)
-            ->assertSee('id="filterAvailableOnly"', false)
+            ->assertSee('id="dich-vu"', false)
+            ->assertSee('id="account-table"', false)
             ->assertSee('MDM FixTool')
             ->assertSee('CF Tools')
             ->assertSee('TFM Pro Tool')
             ->assertSee('Borneo')
-            ->assertSee('Mở Khóa iCloud / Off FMI')
             ->assertSee('"@type":"Product"', false)
             ->assertSee('"@type": "FAQPage"', false);
 
         $html = (string) $res->getContent();
-        preg_match_all('/class="ut-svc-card\b/', $html, $cardMatches);
-        $this->assertCount(27, $cardMatches[0], 'Homepage storefront must render all 27 service cards in SSR HTML.');
+        preg_match_all('/class="service-card\b/', $html, $cardMatches);
+        $this->assertCount(27, $cardMatches[0], 'Homepage service strip must render all 27 service cards in SSR HTML.');
 
         preg_match_all('~images/services/[a-z0-9._-]+\.webp~i', $html, $imgMatches);
         $uniqueLogos = array_unique($imgMatches[0]);
@@ -145,16 +141,16 @@ class StorefrontUiAndOrderFlowTest extends TestCase
         // Cold GET /checkout without session or price_id redirects cleanly to home instead of 405
         $this->get('/checkout')->assertRedirect(route('home'));
 
-        // POST /checkout stores price_id in session and renders unified stepper
+        // POST /checkout stores price_id in session and renders checkout page
         $postShow = $this->post(route('checkout.show'), ['price_id' => 1]);
         $postShow->assertOk()
-            ->assertSee('Xác Nhận Tạo Đơn Thuê')
+            ->assertSee('Tổng thanh toán')
             ->assertSee('8.000 VNĐ');
 
         // Subsequent GET /checkout (browser refresh or back redirect) renders 200 OK instead of 405!
         $getRefresh = $this->get('/checkout');
         $getRefresh->assertOk()
-            ->assertSee('Xác Nhận Tạo Đơn Thuê')
+            ->assertSee('Tổng thanh toán')
             ->assertSee('8.000 VNĐ');
 
         // Validation failure on POST /create-order (bad email) redirects cleanly back to GET /checkout with 200 OK
@@ -164,7 +160,7 @@ class StorefrontUiAndOrderFlowTest extends TestCase
             'customer_email' => 'not-an-email',
         ]);
         $invalidEmailRes->assertOk()
-            ->assertSee('Xác Nhận Tạo Đơn Thuê');
+            ->assertSee('Tổng thanh toán');
     }
 
     public function test_create_order_handles_out_of_stock_gateway_failure_proxy_ipv6_chain_and_rate_limit(): void

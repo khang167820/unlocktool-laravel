@@ -4,501 +4,809 @@
 @section('robots_meta', 'noindex, nofollow, noarchive')
 
 @section('head')
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-.os-shell {
-    max-width: 600px;
-    margin: 0 auto;
+/* ===== PREMIUM ORDER STATUS PAGE ===== */
+.os-page {
+    min-height: 90vh;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+    padding: 40px 16px;
+    position: relative;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
 }
 
+/* Animated background orbs */
+.os-page::before {
+    content: '';
+    position: absolute;
+    top: -120px;
+    right: -120px;
+    width: 400px;
+    height: 400px;
+    background: radial-gradient(circle, rgba(59,130,246,0.15) 0%, transparent 70%);
+    border-radius: 50%;
+    animation: os-float 8s ease-in-out infinite;
+}
+.os-page::after {
+    content: '';
+    position: absolute;
+    bottom: -80px;
+    left: -80px;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+    animation: os-float 10s ease-in-out infinite reverse;
+}
+@keyframes os-float {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-30px) scale(1.05); }
+}
+
+.os-container {
+    max-width: 520px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+}
+
+/* ===== PROGRESS STEPS ===== */
+.os-progress {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 32px;
+    padding: 0 10px;
+}
+
+.os-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 1;
+}
+
+.os-step-dot {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 700;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+}
+
+.os-step-dot.done {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(16,185,129,0.4), 0 0 60px rgba(16,185,129,0.1);
+}
+
+.os-step-dot.active {
+    background: linear-gradient(135deg, #3b82f6, #6366f1);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(59,130,246,0.4), 0 0 60px rgba(99,102,241,0.1);
+    animation: os-glow 2s ease-in-out infinite;
+}
+
+.os-step-dot.waiting {
+    background: rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.3);
+    border: 2px solid rgba(255,255,255,0.1);
+}
+
+@keyframes os-glow {
+    0%, 100% { box-shadow: 0 0 20px rgba(59,130,246,0.4), 0 0 60px rgba(99,102,241,0.1); }
+    50% { box-shadow: 0 0 30px rgba(59,130,246,0.6), 0 0 80px rgba(99,102,241,0.2); }
+}
+
+.os-step-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin-top: 10px;
+    text-align: center;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+.os-step-label.done { color: #34d399; }
+.os-step-label.active { color: #93c5fd; }
+.os-step-label.waiting { color: rgba(255,255,255,0.25); }
+
+.os-step-line {
+    width: 52px;
+    height: 3px;
+    border-radius: 4px;
+    margin: 0 8px;
+    margin-bottom: 28px;
+    transition: all 0.4s;
+}
+.os-step-line.done {
+    background: linear-gradient(90deg, #10b981, #34d399);
+    box-shadow: 0 0 8px rgba(16,185,129,0.3);
+}
+.os-step-line.waiting {
+    background: rgba(255,255,255,0.08);
+}
+
+/* ===== GLASS CARD ===== */
 .os-card {
-    background: var(--surface);
-    border: 1px solid rgba(226, 232, 240, 0.9);
-    border-radius: 24px;
-    box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08);
+    background: rgba(255,255,255,0.05);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1);
     overflow: hidden;
 }
 
 .os-card-header {
-    padding: 20px 24px;
-    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+    padding: 22px 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-    background: var(--white);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
 }
 
 .os-order-code {
-    font-size: 12.5px;
-    color: var(--gray-500);
-    font-weight: 600;
+    font-size: 0.82rem;
+    color: rgba(255,255,255,0.5);
+    font-weight: 500;
 }
-
 .os-order-code strong {
-    display: block;
-    font-size: 1.08rem;
+    color: #fff;
+    font-size: 1.05rem;
     font-weight: 800;
-    color: var(--gray-900);
-    font-family: var(--font-mono);
-    margin-top: 2px;
 }
 
+/* Status Badges */
+.os-badge {
+    padding: 6px 16px;
+    border-radius: 24px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+.os-badge.completed {
+    background: rgba(16,185,129,0.15);
+    color: #34d399;
+    border: 1px solid rgba(16,185,129,0.3);
+}
+.os-badge.paid {
+    background: rgba(59,130,246,0.15);
+    color: #93c5fd;
+    border: 1px solid rgba(59,130,246,0.3);
+}
+.os-badge.pending {
+    background: rgba(245,158,11,0.15);
+    color: #fbbf24;
+    border: 1px solid rgba(245,158,11,0.3);
+}
+
+/* ===== ORDER INFO ===== */
 .os-info {
-    padding: 16px 22px;
+    padding: 16px 24px;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
 }
 
 .os-info-item {
-    padding: 13px 15px;
-    background: var(--gray-50);
-    border: 1px solid var(--gray-200);
-    border-radius: 12px;
+    padding: 16px 18px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.06);
+    transition: all 0.3s;
+}
+.os-info-item:hover {
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(255,255,255,0.12);
 }
 
 .os-info-label {
-    font-size: 11.5px;
-    color: var(--gray-500);
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.4);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 1px;
     font-weight: 700;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
-
 .os-info-value {
-    font-size: 1.08rem;
-    color: var(--gray-900);
+    font-size: 1.2rem;
+    color: #fff;
     font-weight: 800;
 }
 
+/* ===== RENTAL PERIOD ===== */
 .os-rental-period {
-    margin: 0 22px 16px;
-    background: var(--gray-50);
-    border: 1px solid var(--gray-200);
-    border-radius: 13px;
+    margin: 6px 20px 16px;
+    background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(139,92,246,0.05));
+    border: 1px solid rgba(99,102,241,0.25);
+    border-radius: 16px;
     overflow: hidden;
+    position: relative;
 }
-
+.os-rental-period::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(139,92,246,0.5), transparent);
+}
 .os-rental-row {
-    padding: 11px 15px;
+    padding: 14px 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid var(--gray-200);
-    font-size: 13px;
+    border-bottom: 1px solid rgba(99,102,241,0.1);
 }
-
 .os-rental-row:last-child { border-bottom: none; }
-
 .os-rental-label {
-    color: var(--gray-600);
+    font-size: 0.82rem;
+    color: rgba(255,255,255,0.5);
     font-weight: 600;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 8px;
 }
-
-.os-dot {
-    width: 8px;
-    height: 8px;
+.os-rental-label .dot {
+    width: 8px; height: 8px;
     border-radius: 50%;
+    display: inline-block;
 }
-.os-dot.start { background: var(--success-light); }
-.os-dot.end { background: var(--danger); }
-
+.os-rental-label .dot.start { background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.4); }
+.os-rental-label .dot.end { background: #f87171; box-shadow: 0 0 8px rgba(248,113,113,0.4); }
 .os-rental-value {
-    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    color: #fff;
     font-weight: 700;
-    color: var(--gray-900);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    letter-spacing: 0.5px;
 }
 
-/* Credentials Box */
+/* ===== CREDENTIALS (PREMIUM) ===== */
 .os-credentials {
-    margin: 0 22px 16px;
-    background: var(--success-50);
-    border: 1.5px solid var(--success-200);
-    border-radius: 14px;
+    margin: 6px 20px 16px;
+    background: linear-gradient(135deg, rgba(16,185,129,0.1), rgba(52,211,153,0.05));
+    border: 1px solid rgba(16,185,129,0.25);
+    border-radius: 16px;
     overflow: hidden;
+    position: relative;
 }
-
-.os-credentials.warn {
-    background: var(--warning-50);
-    border-color: var(--warning-200);
-}
-
-.os-credentials.expired {
-    background: var(--danger-50);
-    border-color: var(--danger-200);
+.os-credentials::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(52,211,153,0.5), transparent);
 }
 
 .os-cred-header {
-    padding: 12px 16px;
-    border-bottom: 1px solid rgba(5, 150, 105, 0.16);
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(16,185,129,0.15);
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 13.5px;
+    gap: 10px;
+}
+.os-cred-header i {
+    color: #34d399;
+    font-size: 1.1rem;
+    filter: drop-shadow(0 0 6px rgba(52,211,153,0.4));
+}
+.os-cred-header span {
+    font-size: 0.9rem;
     font-weight: 800;
-    color: var(--success);
-}
-
-.os-credentials.warn .os-cred-header {
-    border-bottom-color: rgba(217, 119, 6, 0.2);
-    color: var(--warning);
-}
-
-.os-credentials.expired .os-cred-header {
-    border-bottom-color: rgba(220, 38, 38, 0.18);
-    color: var(--danger);
+    color: #6ee7b7;
+    letter-spacing: 0.3px;
 }
 
 .os-cred-row {
-    padding: 12px 16px;
+    padding: 14px 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    background: var(--white);
-    border-bottom: 1px solid var(--gray-100);
+    border-bottom: 1px solid rgba(16,185,129,0.08);
+    transition: background 0.2s;
 }
-
 .os-cred-row:last-child { border-bottom: none; }
+.os-cred-row:hover { background: rgba(16,185,129,0.05); }
 
 .os-cred-label {
-    font-size: 12.5px;
-    color: var(--gray-500);
+    font-size: 0.82rem;
+    color: rgba(255,255,255,0.5);
     font-weight: 600;
 }
 
 .os-cred-value {
-    font-size: 15px;
-    color: var(--gray-900);
-    font-weight: 800;
-    font-family: var(--font-mono);
+    font-size: 1.05rem;
+    color: #fff;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.os-copy-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(52,211,153,0.3);
+    background: rgba(52,211,153,0.1);
+    color: #34d399;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.os-copy-btn:hover {
+    background: rgba(52,211,153,0.2);
+    transform: scale(1.08);
+    box-shadow: 0 0 12px rgba(52,211,153,0.2);
+}
+.os-copy-btn.copied {
+    background: #059669;
+    color: #fff;
+    border-color: #059669;
+    box-shadow: 0 0 16px rgba(5,150,105,0.4);
+    animation: os-copied-pop 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes os-copied-pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+}
+
+/* ===== COUNTDOWN (PREMIUM) ===== */
+.os-countdown {
+    margin: 0 20px 16px;
+    padding: 16px 20px;
+    background: linear-gradient(135deg, rgba(245,158,11,0.1), rgba(217,119,6,0.05));
+    border: 1px solid rgba(245,158,11,0.2);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+}
+.os-countdown::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(245,158,11,0.4), transparent);
+}
+
+.os-countdown-label {
+    font-size: 0.8rem;
+    color: #fbbf24;
+    font-weight: 600;
     display: flex;
     align-items: center;
     gap: 8px;
 }
-
-.os-copy-btn {
-    padding: 5px 11px;
-    border-radius: 8px;
-    border: 1px solid var(--gray-300);
-    background: var(--gray-50);
-    color: var(--gray-700);
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.os-copy-btn:hover {
-    border-color: var(--primary);
-    color: var(--primary);
-}
-
-.os-copy-btn.copied {
-    background: var(--success);
-    border-color: var(--success);
-    color: var(--white);
-}
-
-/* Countdown */
-.os-countdown {
-    margin: 0 22px 16px;
-    padding: 13px 16px;
-    background: var(--primary-50);
-    border: 1px solid var(--primary-100);
-    border-radius: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.os-countdown-label {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--primary-dark);
+.os-countdown-label i {
+    color: #f59e0b;
+    filter: drop-shadow(0 0 4px rgba(245,158,11,0.4));
 }
 
 .os-countdown-value {
-    font-size: 1.25rem;
-    font-weight: 800;
-    color: var(--primary);
-    font-family: var(--font-mono);
+    font-size: 1.4rem;
+    font-weight: 900;
+    color: #fbbf24;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px rgba(251,191,36,0.3);
 }
 
 .os-countdown-expired {
-    font-size: 13.5px;
-    font-weight: 800;
-    color: var(--danger);
+    font-size: 0.9rem;
+    color: #f87171;
+    font-weight: 700;
 }
 
-/* Waiting / Pending States */
-.os-state-box {
-    margin: 0 22px 16px;
-    padding: 24px 20px;
+/* ===== WAITING STATE ===== */
+.os-waiting {
+    margin: 6px 20px 16px;
+    padding: 32px 24px;
     text-align: center;
-    background: var(--gray-50);
-    border: 1px solid var(--gray-200);
-    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(59,130,246,0.08), rgba(99,102,241,0.05));
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 16px;
+    position: relative;
+}
+.os-waiting::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(59,130,246,0.4), transparent);
 }
 
-.os-state-box h4 {
-    font-size: 1rem;
-    font-weight: 800;
-    color: var(--gray-900);
-    margin-bottom: 6px;
-}
-
-.os-state-box p {
-    font-size: 13px;
-    color: var(--gray-600);
-    line-height: 1.6;
+.os-waiting-icon {
+    font-size: 2.5rem;
     margin-bottom: 14px;
+    filter: drop-shadow(0 0 8px rgba(59,130,246,0.3));
+}
+
+.os-waiting h4 {
+    color: #93c5fd;
+    font-size: 1.05rem;
+    font-weight: 800;
+    margin-bottom: 10px;
+}
+.os-waiting p {
+    color: rgba(255,255,255,0.5);
+    font-size: 0.85rem;
+    line-height: 1.7;
+    margin-bottom: 18px;
+}
+.os-waiting p strong { color: #93c5fd; }
+
+.os-reload-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    background: linear-gradient(135deg, #3b82f6, #6366f1);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 4px 16px rgba(59,130,246,0.3);
+    font-family: 'Inter', sans-serif;
+}
+.os-reload-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(59,130,246,0.4);
+}
+
+/* ===== PENDING STATE ===== */
+.os-pending {
+    margin: 6px 20px 16px;
+    padding: 32px 24px;
+    text-align: center;
+    background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(217,119,6,0.04));
+    border: 1px solid rgba(245,158,11,0.2);
+    border-radius: 16px;
+    position: relative;
+}
+.os-pending::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(245,158,11,0.4), transparent);
+}
+
+.os-pending h4 {
+    color: #fbbf24;
+    font-size: 1.05rem;
+    font-weight: 800;
+    margin-bottom: 10px;
+}
+.os-pending p {
+    color: rgba(255,255,255,0.5);
+    font-size: 0.85rem;
 }
 
 .os-spinner {
-    width: 30px;
-    height: 30px;
-    border: 3px solid var(--primary-100);
-    border-top-color: var(--primary);
+    width: 36px;
+    height: 36px;
+    border: 3px solid rgba(245,158,11,0.15);
+    border-top-color: #f59e0b;
     border-radius: 50%;
     animation: os-spin 0.8s linear infinite;
-    margin: 10px auto 14px;
+    margin: 20px auto 0;
+    box-shadow: 0 0 12px rgba(245,158,11,0.15);
 }
-
 @keyframes os-spin { to { transform: rotate(360deg); } }
 
+/* ===== ACTIONS ===== */
 .os-actions {
-    padding: 14px 22px 20px;
+    padding: 18px 20px 24px;
     display: flex;
     gap: 10px;
 }
 
 .os-btn-home {
     flex: 1;
-    height: 42px;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    border-radius: 11px;
-    border: 1px solid var(--gray-300);
-    background: var(--white);
-    color: var(--gray-700) !important;
-    font-size: 13px;
-    font-weight: 700;
-    text-decoration: none !important;
+    gap: 8px;
+    padding: 14px 18px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    color: rgba(255,255,255,0.7);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s;
+    font-family: 'Inter', sans-serif;
 }
-
 .os-btn-home:hover {
-    background: var(--gray-50);
-    color: var(--primary) !important;
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    text-decoration: none;
+    border-color: rgba(255,255,255,0.2);
 }
 
 .os-btn-contact {
-    flex: 1;
-    height: 42px;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    border-radius: 11px;
+    gap: 8px;
+    padding: 14px 22px;
+    background: linear-gradient(135deg, #3b82f6, #6366f1);
     border: none;
-    background: var(--primary);
-    color: var(--white) !important;
-    font-size: 13px;
+    border-radius: 12px;
+    color: #fff;
+    font-size: 0.88rem;
     font-weight: 700;
-    text-decoration: none !important;
+    text-decoration: none;
+    transition: all 0.3s;
+    box-shadow: 0 4px 16px rgba(59,130,246,0.3);
+    font-family: 'Inter', sans-serif;
 }
-
 .os-btn-contact:hover {
-    background: var(--primary-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(59,130,246,0.4);
+    color: #fff;
+    text-decoration: none;
 }
 
-@media (max-width: 520px) {
-    .os-info { grid-template-columns: 1fr; }
+/* ===== NOT FOUND ===== */
+.os-not-found {
+    text-align: center;
+    padding: 60px 20px;
+}
+.os-not-found i {
+    font-size: 3rem;
+    color: rgba(255,255,255,0.15);
+    margin-bottom: 16px;
+}
+.os-not-found h3 {
+    color: rgba(255,255,255,0.5);
+    font-size: 1.1rem;
+    margin-bottom: 24px;
+}
+
+/* ===== BRANDING FOOTER ===== */
+.os-branding {
+    text-align: center;
+    margin-top: 24px;
+    font-size: 0.72rem;
+    color: rgba(255,255,255,0.2);
+    font-weight: 500;
+    letter-spacing: 1px;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 480px) {
+    .os-page { padding: 24px 12px; }
+    .os-info { grid-template-columns: 1fr; gap: 8px; }
+    .os-step-line { width: 28px; }
+    .os-step-dot { width: 42px; height: 42px; font-size: 0.85rem; }
+    .os-card-header, .os-info, .os-actions { padding-left: 16px; padding-right: 16px; }
+    .os-credentials, .os-countdown, .os-waiting, .os-pending, .os-rental-period { margin-left: 16px; margin-right: 16px; }
     .os-actions { flex-direction: column; }
+    .os-countdown-value { font-size: 1.15rem; }
 }
 </style>
 @endsection
 
 @section('content')
-<div class="ut-flow-wrap">
+<div class="os-page">
+<div class="os-container">
+
     @if($order)
-        @php
-            $isPending = $order->status === 'pending';
-            $isPaid = in_array($order->status, ['paid', 'completed']) && !$order->account;
-            $isCompleted = in_array($order->status, ['paid', 'completed']) && $order->account;
-        @endphp
-        <div class="ut-stepper">
-            <div class="ut-step done">
-                <span class="ut-step-num">✓</span>
-                <span>Xác nhận đơn</span>
+    @php
+        $isPending = $order->status === 'pending';
+        $isPaid = in_array($order->status, ['paid', 'completed']) && !$order->account;
+        $isCompleted = in_array($order->status, ['paid', 'completed']) && $order->account;
+    @endphp
+    <div class="os-progress">
+        <div class="os-step">
+            <div class="os-step-dot done"><i class="fas fa-check"></i></div>
+            <div class="os-step-label done">Đặt hàng</div>
+        </div>
+        <div class="os-step-line {{ $isPending ? 'waiting' : 'done' }}"></div>
+        <div class="os-step">
+            <div class="os-step-dot {{ $isPending ? 'active' : 'done' }}">
+                @if($isPending)<i class="fas fa-clock"></i>@else<i class="fas fa-check"></i>@endif
             </div>
-            <div class="ut-step-sep {{ $isPending ? '' : 'done' }}"></div>
-            <div class="ut-step {{ $isPending ? 'active' : 'done' }}">
-                <span class="ut-step-num">{{ $isPending ? '2' : '✓' }}</span>
-                <span>Quét mã VietQR</span>
+            <div class="os-step-label {{ $isPending ? 'active' : 'done' }}">Thanh toán</div>
+        </div>
+        <div class="os-step-line {{ $isCompleted ? 'done' : 'waiting' }}"></div>
+        <div class="os-step">
+            <div class="os-step-dot {{ $isCompleted ? 'done' : ($isPaid ? 'active' : 'waiting') }}">
+                @if($isCompleted)<i class="fas fa-check"></i>@elseif($isPaid)<i class="fas fa-spinner fa-spin"></i>@else<i class="fas fa-key"></i>@endif
             </div>
-            <div class="ut-step-sep {{ $isCompleted ? 'done' : '' }}"></div>
-            <div class="ut-step {{ $isCompleted ? 'done' : ($isPaid ? 'active' : '') }}">
-                <span class="ut-step-num">{{ $isCompleted ? '✓' : '3' }}</span>
-                <span>Nhận tài khoản</span>
+            <div class="os-step-label {{ $isCompleted ? 'done' : ($isPaid ? 'active' : 'waiting') }}">Nhận TK</div>
+        </div>
+    </div>
+    @endif
+
+    @if(!$order)
+        <div class="os-card">
+            <div class="os-not-found">
+                <i class="fas fa-search"></i>
+                <h3>Không tìm thấy đơn hàng</h3>
+                <a href="{{ route('home') }}" class="os-btn-contact"><i class="fas fa-home"></i> Về trang chủ</a>
+            </div>
+        </div>
+    @else
+        <div class="os-card">
+            <div class="os-card-header">
+                <div class="os-order-code">
+                    Đơn hàng <strong>{{ $order->tracking_code }}</strong>
+                </div>
+                <span class="os-badge {{ $order->status === 'completed' ? 'completed' : ($order->status === 'paid' ? 'paid' : 'pending') }}">
+                    {{ $order->status === 'completed' ? '✓ Hoàn thành' : ($order->status === 'paid' ? '✓ Đã thanh toán' : '⏳ Chờ thanh toán') }}
+                </span>
+            </div>
+
+            <div class="os-info">
+                <div class="os-info-item">
+                    <div class="os-info-label">Gói thuê</div>
+                    <div class="os-info-value">{{ $packageName }}</div>
+                </div>
+                <div class="os-info-item">
+                    <div class="os-info-label">Số tiền</div>
+                    <div class="os-info-value">{{ $formattedAmount }}</div>
+                </div>
+            </div>
+
+            @if($rentalStart && $rentalEnd)
+            <div class="os-rental-period">
+                <div class="os-rental-row">
+                    <span class="os-rental-label"><span class="dot start"></span> Bắt đầu thuê</span>
+                    <span class="os-rental-value">{{ $rentalStart }}</span>
+                </div>
+                <div class="os-rental-row">
+                    <span class="os-rental-label"><span class="dot end"></span> Hết hạn</span>
+                    <span class="os-rental-value">{{ $rentalEnd }}</span>
+                </div>
+            </div>
+            @endif
+
+            @if(in_array($order->status, ['paid', 'completed']) && $order->account)
+                @php
+                    $canShowCredentials = !$order->account->is_available && !$order->account->password_changed && (!$timeRemaining || !$timeRemaining['expired']);
+                @endphp
+
+                @if($canShowCredentials)
+                <div class="os-credentials">
+                    <div class="os-cred-header">
+                        <i class="fas fa-key"></i>
+                        <span>Thông tin tài khoản</span>
+                    </div>
+                    <div class="os-cred-row">
+                        <span class="os-cred-label">Username</span>
+                        <div class="os-cred-value">
+                            <span>{{ $order->account->username }}</span>
+                            <button class="os-copy-btn" onclick="copyText('{{ $order->account->username }}', this)"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </div>
+                    <div class="os-cred-row">
+                        <span class="os-cred-label">Password</span>
+                        <div class="os-cred-value">
+                            <span>{{ $order->account->password }}</span>
+                            <button class="os-copy-btn" onclick="copyText('{{ $order->account->password }}', this)"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </div>
+                </div>
+                @else
+                    @if($timeRemaining && !$timeRemaining['expired'])
+                    {{-- Còn thời gian nhưng admin đã đổi pass hoặc thu hồi --}}
+                    <div class="os-credentials" style="border-color: rgba(245,158,11,0.25); background: linear-gradient(135deg, rgba(245,158,11,0.1), rgba(245,158,11,0.05));">
+                        <div class="os-cred-header" style="border-bottom-color: rgba(245,158,11,0.15);">
+                            <i class="fas fa-exclamation-triangle" style="color: #fbbf24;"></i>
+                            <span style="color: #fde68a;">Mật khẩu đã được thay đổi</span>
+                        </div>
+                        <div class="os-cred-row">
+                            <span class="os-cred-label">Username</span>
+                            <div class="os-cred-value">
+                                <span>{{ $order->account->username }}</span>
+                                <button class="os-copy-btn" onclick="copyText('{{ $order->account->username }}', this)"><i class="fas fa-copy"></i></button>
+                            </div>
+                        </div>
+                        <div class="os-cred-row">
+                            <span class="os-cred-label">Password</span>
+                            <div class="os-cred-value">
+                                <span style="color: #fbbf24;">••••••••</span>
+                            </div>
+                        </div>
+                        <div style="padding: 12px 20px;">
+                            <p style="color: rgba(255,255,255,0.6); font-size: 0.85rem; margin: 0 0 14px; line-height: 1.6;">
+                                Mật khẩu tài khoản đã được admin thay đổi. Bạn vẫn còn thời gian thuê — vui lòng liên hệ admin để được cấp lại mật khẩu mới.
+                            </p>
+                            <a href="https://zalo.me/0777333763" target="_blank" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; border-radius: 10px; font-size: 0.85rem; font-weight: 700; text-decoration: none; transition: all 0.3s; box-shadow: 0 4px 12px rgba(245,158,11,0.3);">
+                                <i class="fas fa-comment-dots"></i> Liên hệ Admin qua Zalo
+                            </a>
+                        </div>
+                    </div>
+                    @else
+                    {{-- Hết hạn --}}
+                    <div class="os-credentials" style="border-color: rgba(239,68,68,0.25); background: linear-gradient(135deg, rgba(239,68,68,0.1), rgba(239,68,68,0.05));">
+                        <div class="os-cred-header" style="border-bottom-color: rgba(239,68,68,0.15);">
+                            <i class="fas fa-lock" style="color: #f87171;"></i>
+                            <span style="color: #fca5a5;">Phiên thuê đã kết thúc</span>
+                        </div>
+                        <div class="os-cred-row">
+                            <span class="os-cred-label">Username</span>
+                            <div class="os-cred-value">
+                                <span>{{ $order->account->username }}</span>
+                            </div>
+                        </div>
+                        <div class="os-cred-row">
+                            <span class="os-cred-label">Password</span>
+                            <div class="os-cred-value">
+                                <span style="color: #f87171;">••••••••</span>
+                            </div>
+                        </div>
+                    </div>
+                    @endif
+                @endif
+
+                @if($timeRemaining && !$timeRemaining['expired'])
+                    <div class="os-countdown">
+                        <div class="os-countdown-label"><i class="fas fa-hourglass-half"></i> Thời gian còn lại</div>
+                        <div class="os-countdown-value" id="countdown" data-expire="{{ $timeRemaining['timestamp'] }}">{{ $timeRemaining['text'] }}</div>
+                    </div>
+                @elseif($timeRemaining && $timeRemaining['expired'])
+                    <div class="os-countdown">
+                        <div class="os-countdown-label"><i class="fas fa-hourglass-end"></i> Trạng thái</div>
+                        <div class="os-countdown-expired">Đã hết hạn</div>
+                    </div>
+                @endif
+
+            @elseif(in_array($order->status, ['paid', 'completed']) && !$order->account)
+                <div class="os-waiting">
+                    <div class="os-waiting-icon">✅</div>
+                    <h4>Đã thanh toán thành công!</h4>
+                    <p>Hệ thống đang cấp tài khoản. Trang sẽ tự động cập nhật.<br>Nếu quá 30 giây, liên hệ Zalo: <strong>0777333763</strong></p>
+                    <button class="os-reload-btn" onclick="location.reload()"><i class="fas fa-sync-alt"></i> Tải lại trang</button>
+                </div>
+
+            @elseif($order->status === 'pending')
+                <div class="os-pending">
+                    <h4>⏳ Đang chờ thanh toán</h4>
+                    <p>Hệ thống sẽ tự động cập nhật khi nhận được thanh toán.</p>
+                    <div class="os-spinner"></div>
+                </div>
+            @endif
+
+            <div class="os-actions">
+                <a href="{{ route('home') }}" class="os-btn-home"><i class="fas fa-arrow-left"></i> Trang chủ</a>
+                <a href="https://zalo.me/0777333763" target="_blank" class="os-btn-contact"><i class="fas fa-headset"></i> Hỗ trợ</a>
             </div>
         </div>
     @endif
 
-    <div class="os-shell">
-        @if(!$order)
-            <div class="os-card" style="padding: 44px 20px; text-align: center;">
-                <h1 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 8px;">Không tìm thấy đơn hàng</h1>
-                <p style="font-size: 13.5px; color: var(--gray-500); margin-bottom: 18px;">Vui lòng kiểm tra lại mã đơn hoặc nội dung chuyển khoản.</p>
-                <a href="{{ route('home') }}" class="btn btn-primary">← Về trang chủ</a>
-            </div>
-        @else
-            <div class="os-card">
-                <div class="os-card-header">
-                    <div class="os-order-code">
-                        Mã đơn hàng
-                        <strong>{{ $order->tracking_code }}</strong>
-                    </div>
-                    <span class="badge {{ $order->status === 'completed' ? 'badge-success' : ($order->status === 'paid' ? 'badge-info' : 'badge-warning') }}">
-                        {{ $order->status === 'completed' ? 'Hoàn thành' : ($order->status === 'paid' ? 'Đã thanh toán' : 'Chờ thanh toán') }}
-                    </span>
-                </div>
+    <div class="os-branding">UNLOCKTOOL.US — THUÊ TỰ ĐỘNG 24/7</div>
 
-                <div class="os-info">
-                    <div class="os-info-item">
-                        <div class="os-info-label">Gói thời gian</div>
-                        <div class="os-info-value">UnlockTool • {{ $packageName }}</div>
-                    </div>
-                    <div class="os-info-item">
-                        <div class="os-info-label">Số tiền thanh toán</div>
-                        <div class="os-info-value mono-num" style="color:var(--cta);">{{ $formattedAmount }}</div>
-                    </div>
-                </div>
-
-                @if($rentalStart && $rentalEnd)
-                    <div class="os-rental-period">
-                        <div class="os-rental-row">
-                            <span class="os-rental-label"><span class="os-dot start"></span> Bắt đầu thuê</span>
-                            <span class="os-rental-value">{{ $rentalStart }}</span>
-                        </div>
-                        <div class="os-rental-row">
-                            <span class="os-rental-label"><span class="os-dot end"></span> Hết hạn lúc</span>
-                            <span class="os-rental-value">{{ $rentalEnd }}</span>
-                        </div>
-                    </div>
-                @endif
-
-                @if(in_array($order->status, ['paid', 'completed']) && $order->account)
-                    @php
-                        $canShowCredentials = !$order->account->is_available && !$order->account->password_changed && (!$timeRemaining || !$timeRemaining['expired']);
-                    @endphp
-
-                    @if($canShowCredentials)
-                        <div class="os-credentials">
-                            <div class="os-cred-header">
-                                <i class="fas fa-key"></i>
-                                <span>Thông tin đăng nhập UnlockTool của bạn</span>
-                            </div>
-                            <div class="os-cred-row">
-                                <span class="os-cred-label">Tài khoản (Username)</span>
-                                <div class="os-cred-value">
-                                    <span>{{ $order->account->username }}</span>
-                                    <button type="button" class="os-copy-btn" onclick="copyText(@json($order->account->username), this)">Sao chép</button>
-                                </div>
-                            </div>
-                            <div class="os-cred-row">
-                                <span class="os-cred-label">Mật khẩu (Password)</span>
-                                <div class="os-cred-value">
-                                    <span>{{ $order->account->password }}</span>
-                                    <button type="button" class="os-copy-btn" onclick="copyText(@json($order->account->password), this)">Sao chép</button>
-                                </div>
-                            </div>
-                        </div>
-                    @elseif($timeRemaining && !$timeRemaining['expired'])
-                        <div class="os-credentials warn">
-                            <div class="os-cred-header">
-                                <i class="fas fa-exclamation-triangle"></i>
-                                <span>Mật khẩu đã được cập nhật bảo mật</span>
-                            </div>
-                            <div class="os-cred-row">
-                                <span class="os-cred-label">Tài khoản (Username)</span>
-                                <div class="os-cred-value">
-                                    <span>{{ $order->account->username }}</span>
-                                    <button type="button" class="os-copy-btn" onclick="copyText(@json($order->account->username), this)">Sao chép</button>
-                                </div>
-                            </div>
-                            <div class="os-cred-row">
-                                <span class="os-cred-label">Mật khẩu (Password)</span>
-                                <div class="os-cred-value" style="color:var(--warning);">••••••••</div>
-                            </div>
-                            <div style="padding: 12px 16px; background: var(--white); font-size: 13px; color: var(--gray-600);">
-                                Bạn vẫn còn thời hạn thuê — vui lòng nhắn <a href="https://zalo.me/0777333763" target="_blank" rel="noopener" style="font-weight:700;">Zalo 0777 333 763</a> để nhận mật khẩu mới ngay lập tức.
-                            </div>
-                        </div>
-                    @else
-                        <div class="os-credentials expired">
-                            <div class="os-cred-header">
-                                <i class="fas fa-lock"></i>
-                                <span>Phiên thuê đã kết thúc</span>
-                            </div>
-                            <div class="os-cred-row">
-                                <span class="os-cred-label">Tài khoản</span>
-                                <div class="os-cred-value">{{ $order->account->username }}</div>
-                            </div>
-                            <div class="os-cred-row">
-                                <span class="os-cred-label">Mật khẩu</span>
-                                <div class="os-cred-value" style="color:var(--danger);">Đã thu hồi sau khi hết giờ</div>
-                            </div>
-                        </div>
-                    @endif
-
-                    @if($timeRemaining && !$timeRemaining['expired'])
-                        <div class="os-countdown">
-                            <div class="os-countdown-label">Thời gian sử dụng còn lại</div>
-                            <div class="os-countdown-value" id="countdown" data-expire="{{ $timeRemaining['timestamp'] }}">{{ $timeRemaining['text'] }}</div>
-                        </div>
-                    @elseif($timeRemaining && $timeRemaining['expired'])
-                        <div class="os-countdown" style="background:var(--danger-50); border-color:var(--danger-200);">
-                            <div class="os-countdown-label" style="color:var(--danger);">Trạng thái gói thuê</div>
-                            <div class="os-countdown-expired">Đã hết hạn</div>
-                        </div>
-                    @endif
-
-                @elseif(in_array($order->status, ['paid', 'completed']) && !$order->account)
-                    <div class="os-state-box">
-                        <div class="os-spinner"></div>
-                        <h4>Đã nhận thanh toán — Đang cấp tài khoản tự động</h4>
-                        <p>Trang sẽ tự động hiển thị thông tin ngay khi hoàn tất cấp phát.<br>Nếu quá 30 giây, vui lòng nhắn Zalo <strong class="mono-num">0777 333 763</strong> để được hỗ trợ ngay.</p>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="location.reload()">Tải lại trang</button>
-                    </div>
-
-                @elseif($order->status === 'pending')
-                    <div class="os-state-box">
-                        <div class="os-spinner"></div>
-                        <h4>Đơn hàng đang chờ thanh toán</h4>
-                        <p>Hệ thống tự động kích hoạt ngay sau khi nhận chuyển khoản đúng nội dung <strong class="mono-num">{{ $order->tracking_code }}</strong>.</p>
-                        <a href="{{ route('checkout.payment', ['code' => $order->tracking_code]) }}" class="btn btn-primary">
-                            Mở lại mã VietQR để thanh toán →
-                        </a>
-                    </div>
-                @endif
-
-                <div class="os-actions">
-                    <a href="{{ route('home') }}" class="os-btn-home">← Về trang chủ</a>
-                    <a href="https://zalo.me/0777333763" target="_blank" rel="noopener" class="os-btn-contact">Hỗ trợ kỹ thuật Zalo</a>
-                </div>
-            </div>
-        @endif
-    </div>
+</div>
 </div>
 @endsection
 
@@ -507,7 +815,7 @@
 function updateCountdown() {
     var el = document.getElementById('countdown');
     if (!el) return;
-    var expireMs = parseInt(el.getAttribute('data-expire'), 10) * 1000;
+    var expireMs = parseInt(el.getAttribute('data-expire')) * 1000;
     var diff = expireMs - Date.now();
     if (diff <= 0) {
         el.textContent = 'Đã hết hạn';
@@ -522,31 +830,14 @@ function updateCountdown() {
 setInterval(updateCountdown, 1000);
 
 function copyText(text, btn) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(String(text)).then(function () {
-            markCopied(btn);
-        });
-    } else {
-        var ta = document.createElement('textarea');
-        ta.value = String(text);
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (e) {}
-        document.body.removeChild(ta);
-        markCopied(btn);
-    }
-}
-
-function markCopied(btn) {
-    if (!btn) return;
-    btn.classList.add('copied');
-    btn.textContent = 'Đã chép';
-    setTimeout(function () {
-        btn.classList.remove('copied');
-        btn.textContent = 'Sao chép';
-    }, 2000);
+    navigator.clipboard.writeText(text).then(function() {
+        btn.classList.add('copied');
+        btn.innerHTML = '<i class="fas fa-check"></i>';
+        setTimeout(function() {
+            btn.classList.remove('copied');
+            btn.innerHTML = '<i class="fas fa-copy"></i>';
+        }, 2000);
+    });
 }
 
 @if(isset($order))
