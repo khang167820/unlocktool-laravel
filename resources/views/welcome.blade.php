@@ -236,8 +236,8 @@
 
     $storeServices = [
         ['name' => 'UnlockTool', 'cat' => 'multi', 'href' => '#bang-tai-khoan', 'external' => false, 'img' => 'images/services/unlocktool.webp', 'alt' => 'Thuê tài khoản UnlockTool giá rẻ', 'desc' => 'FRP, Bootloader, MiCloud, Off FMI', 'badge' => 'Từ ' . $minPriceDisplay, 'bclass' => 'orange', 'flagship' => true, 'kw' => 'unlocktool frp bootloader xiaomi samsung iphone'],
-        ['name' => 'Vietmap Live', 'cat' => 'multi', 'href' => 'https://thuetaikhoan.com.vn/thue-vietmap', 'external' => true, 'img' => 'images/services/vietmap.webp', 'alt' => 'Thuê Vietmap Live Pro bản đồ', 'desc' => 'Bản đồ cảnh báo tốc độ, camera', 'badge' => 'HOT', 'bclass' => 'green', 'flagship' => false, 'kw' => 'vietmap live pro ban do giao thong'],
-        ['name' => 'Samsung Tool', 'cat' => 'samsung', 'href' => 'https://thuetaikhoan.com.vn/thue-samsung-tool', 'external' => true, 'img' => 'images/services/samsung-tool.webp', 'alt' => 'Thuê Samsung Tool bypass KG Lock', 'desc' => 'FRP, Mở mạng, Flash Samsung', 'badge' => 'HOT', 'bclass' => 'blue', 'flagship' => false, 'kw' => 'samsung tool celltool frp network unlock'],
+        ['name' => 'Vietmap Live', 'cat' => 'multi', 'href' => 'https://thuetaikhoan.com.vn/thue-vietmap', 'external' => true, 'img' => 'images/services/vietmap.webp', 'alt' => 'Thuê Vietmap Live Pro bản đồ', 'desc' => 'Bản đồ cảnh báo tốc độ, camera', 'badge' => 'HOT', 'bclass' => 'rose', 'flagship' => false, 'kw' => 'vietmap live pro ban do giao thong'],
+        ['name' => 'Samsung Tool', 'cat' => 'samsung', 'href' => 'https://thuetaikhoan.com.vn/thue-samsung-tool', 'external' => true, 'img' => 'images/services/samsung-tool.webp', 'alt' => 'Thuê Samsung Tool bypass KG Lock', 'desc' => 'FRP, Mở mạng, Flash Samsung', 'badge' => 'HOT', 'bclass' => 'rose', 'flagship' => false, 'kw' => 'samsung tool celltool frp network unlock'],
         ['name' => 'DFT Pro', 'cat' => 'frp', 'href' => 'https://thuetaikhoan.com.vn/thue-dft', 'external' => true, 'img' => 'images/services/dft-pro.webp', 'alt' => 'Thuê DFT Pro unlock Samsung Xiaomi', 'desc' => 'Chuyên Xiaomi, MTK & Samsung', 'badge' => 'Bán chạy', 'bclass' => 'blue', 'flagship' => false, 'kw' => 'dft pro xiaomi mtk mediatek samsung'],
         ['name' => 'Griffin Unlocker', 'cat' => 'multi', 'href' => 'https://thuetaikhoan.com.vn/thue-griffin', 'external' => true, 'img' => 'images/services/griffin.webp', 'alt' => 'Thuê tài khoản Griffin Unlocker', 'desc' => 'iPhone, Samsung, OneClick Pro', 'badge' => 'Premium', 'bclass' => 'orange', 'flagship' => false, 'kw' => 'griffin unlocker premium iphone samsung'],
         ['name' => 'Chimera Tool', 'cat' => 'multi', 'href' => 'https://thuetaikhoan.com.vn/thue-chimera-tool', 'external' => true, 'img' => 'images/services/chimera.webp', 'alt' => 'Thuê Chimera Tool unlock điện thoại', 'desc' => 'Samsung, Huawei, Xiaomi, IMEI', 'badge' => 'Pro', 'bclass' => 'orange', 'flagship' => false, 'kw' => 'chimera tool samsung huawei imei'],
@@ -247,10 +247,10 @@
         ['name' => 'Sigma Plus', 'cat' => 'multi', 'href' => 'https://thuetaikhoan.com.vn/thue-sigma-plus', 'external' => true, 'img' => 'images/services/sigma-plus.webp', 'alt' => 'Thuê Sigma Plus unlock điện thoại', 'desc' => 'Chuyên Huawei, Honor, MTK', 'badge' => '4 Gói', 'bclass' => 'orange', 'flagship' => false, 'kw' => 'sigma plus huawei honor mtk'],
         ['name' => 'Cheetah Tool', 'cat' => 'samsung', 'href' => 'https://thuetaikhoan.com.vn/thue-cheetah-tool', 'external' => true, 'img' => 'images/services/cheetah-tool.webp', 'alt' => 'Thuê Cheetah Tool unlock điện thoại', 'desc' => 'FRP, Sửa IMEI, Mở khóa màn hình', 'badge' => 'PRO', 'bclass' => 'orange', 'flagship' => false, 'kw' => 'cheetah tool pro samsung imei frp'],
         ['name' => 'Android Win Tool', 'cat' => 'frp', 'href' => 'https://thuetaikhoan.com.vn/thue-androidwintool', 'external' => true, 'img' => 'images/services/androidwintool.webp', 'alt' => 'Thuê Android Win Tool GSM', 'desc' => 'FRP Bypass, Unlock Bootloader', 'badge' => '2 Gói', 'bclass' => 'green', 'flagship' => false, 'kw' => 'android win tool awt frp bootloader'],
-        ['name' => 'KG Killer', 'cat' => 'samsung', 'href' => 'https://thuetaikhoan.com.vn/thue-kg-killer', 'external' => true, 'img' => 'images/services/kg-killer.webp', 'alt' => 'Thuê KG Killer xóa Knox Guard', 'desc' => 'Xóa Knox Guard, Gỡ IT Admin', 'badge' => 'Knox/MDM', 'bclass' => 'slate', 'flagship' => false, 'kw' => 'kg killer knox guard mdm it admin samsung'],
+        ['name' => 'KG Killer', 'cat' => 'samsung', 'href' => 'https://thuetaikhoan.com.vn/thue-kg-killer', 'external' => true, 'img' => 'images/services/kg-killer.webp', 'alt' => 'Thuê KG Killer xóa Knox Guard', 'desc' => 'Xóa Knox Guard, Gỡ IT Admin', 'badge' => 'Knox/MDM', 'bclass' => 'purple', 'flagship' => false, 'kw' => 'kg killer knox guard mdm it admin samsung'],
         ['name' => 'Hydra Tool', 'cat' => 'frp', 'href' => 'https://thuetaikhoan.com.vn/thue-hydra-tool', 'external' => true, 'img' => 'images/services/hydra-tool.webp', 'alt' => 'Thuê Hydra Tool unlock điện thoại', 'desc' => 'Xóa FRP, IMEI, Flash MTK/QCOM', 'badge' => 'Đa năng', 'bclass' => 'blue', 'flagship' => false, 'kw' => 'hydra tool mtk qualcomm frp flash'],
         ['name' => 'Pandora Z3X', 'cat' => 'frp', 'href' => 'https://thuetaikhoan.com.vn/thue-pandora-tool', 'external' => true, 'img' => 'images/services/pandora-tool.webp', 'alt' => 'Thuê Pandora Tool Z3X MTK SPD', 'desc' => 'Chuyên sâu chip MTK & Unisoc', 'badge' => 'Z3X', 'bclass' => 'blue', 'flagship' => false, 'kw' => 'pandora tool z3x mtk spd unisoc nvram'],
-        ['name' => 'Z3X Samsung', 'cat' => 'samsung', 'href' => 'https://thuetaikhoan.com.vn/thue-z3x-samsung-tool', 'external' => true, 'img' => 'images/services/z3x-samsung-tool.webp', 'alt' => 'Thuê Z3X Samsung Tool PRO', 'desc' => 'Samsung Galaxy IMEI, Network, FRP', 'badge' => 'SamsTool', 'bclass' => 'slate', 'flagship' => false, 'kw' => 'z3x samsung tool pro samstool efs imei'],
+        ['name' => 'Z3X Samsung', 'cat' => 'samsung', 'href' => 'https://thuetaikhoan.com.vn/thue-z3x-samsung-tool', 'external' => true, 'img' => 'images/services/z3x-samsung-tool.webp', 'alt' => 'Thuê Z3X Samsung Tool PRO', 'desc' => 'Samsung Galaxy IMEI, Network, FRP', 'badge' => 'SamsTool', 'bclass' => 'blue', 'flagship' => false, 'kw' => 'z3x samsung tool pro samstool efs imei'],
         ['name' => 'Octoplus', 'cat' => 'samsung', 'href' => 'https://thuetaikhoan.com.vn/thue-octoplus-frp-tool', 'external' => true, 'img' => 'images/services/octoplus.webp', 'alt' => 'Thuê Octoplus Samsung Huawei FRP Tool', 'desc' => 'Samsung, Huawei & FRP 3-in-1', 'badge' => '3-in-1', 'bclass' => 'blue', 'flagship' => false, 'kw' => 'octoplus frp samsung huawei dongle'],
         ['name' => 'TMT Pro Tool', 'cat' => 'frp', 'href' => 'https://thuetaikhoan.com.vn/thue-tmt-pro', 'external' => true, 'img' => 'images/services/tmt-pro.webp', 'alt' => 'Thuê TMT Pro Tool xóa FRP sửa IMEI', 'desc' => 'FRP Android 12–16, Sửa IMEI', 'badge' => 'NEW', 'bclass' => 'blue', 'flagship' => false, 'kw' => 'tmt pro tool frp android 16 imei'],
         ['name' => 'ArabFRP', 'cat' => 'frp', 'href' => 'https://thuetaikhoan.com.vn/thue-arabfrp-pro', 'external' => true, 'img' => 'images/services/arabfrp.webp', 'alt' => 'Thuê ArabFRP Pro xóa FRP', 'desc' => 'FRP 2 Giờ, Xiaomi & Huawei ID', 'badge' => 'Từ 13K', 'bclass' => 'green', 'flagship' => false, 'kw' => 'arabfrp pro xiaomi huawei frp'],
@@ -274,10 +274,10 @@
 @endif
 
 {{-- ===== MẪU 1: SUPER STOREFRONT HERO + 27 SERVICES + ACCOUNT TABLE ===== --}}
-<div class="ut-container ut-store-wrap">
-
-    {{-- 1. COMBO HERO: Flagship UnlockTool 1-Click Left + 4 High-Value Ecosystem Cards Right --}}
-    <section class="ut-hero-combo" id="hero">
+<div class="ut-hero-band">
+    <div class="ut-container">
+        {{-- 1. COMBO HERO: Flagship UnlockTool 1-Click Left + 4 High-Value Ecosystem Bento Cards Right --}}
+        <section class="ut-hero-combo" id="hero">
         <div class="ut-flagship-card">
             <div>
                 <div class="ut-flagship-top">
@@ -337,46 +337,50 @@
         </div>
 
         <div class="ut-eco-grid">
-            <a href="https://thuetaikhoan.com.vn/off-icloud" target="_blank" rel="noopener" class="ut-eco-card">
+            <a href="https://thuetaikhoan.com.vn/off-icloud" target="_blank" rel="noopener" class="ut-eco-card eco-blue">
                 <div>
                     <span class="ut-eco-tag blue">Apple Server</span>
                     <div class="ut-eco-title">Mở Khóa iCloud / Off FMI</div>
                     <div class="ut-eco-desc">Bypass Hello, Ramdisk &amp; Off FMI chính hãng cho iPhone, iPad</div>
                 </div>
-                <span class="ut-eco-go blue">Xem dịch vụ →</span>
+                <span class="ut-eco-go blue"><span>Xem dịch vụ</span><span class="ut-eco-arrow">→</span></span>
             </a>
 
-            <a href="https://thuetaikhoan.com.vn/ho-tro-mo-khoa" target="_blank" rel="noopener" class="ut-eco-card">
+            <a href="https://thuetaikhoan.com.vn/ho-tro-mo-khoa" target="_blank" rel="noopener" class="ut-eco-card eco-green">
                 <div>
                     <span class="ut-eco-tag green">Hỗ trợ trực tiếp</span>
                     <div class="ut-eco-title">Mở Khóa Từ Xa 24/7</div>
                     <div class="ut-eco-desc">Kỹ thuật viên xử lý trực tiếp qua UltraViewer, xong mới thanh toán</div>
                 </div>
-                <span class="ut-eco-go green">Xem dịch vụ →</span>
+                <span class="ut-eco-go green"><span>Xem dịch vụ</span><span class="ut-eco-arrow">→</span></span>
             </a>
 
-            <a href="https://thuetaikhoan.com.vn/check-imei" target="_blank" rel="noopener" class="ut-eco-card">
+            <a href="https://thuetaikhoan.com.vn/check-imei" target="_blank" rel="noopener" class="ut-eco-card eco-purple">
                 <div>
                     <span class="ut-eco-tag purple">Tức thì 5 giây</span>
                     <div class="ut-eco-title">Check IMEI / GSX / Carrier</div>
                     <div class="ut-eco-desc">Kiểm tra nhà mạng, khóa iCloud, Knox Guard &amp; Blacklist tự động</div>
                 </div>
-                <span class="ut-eco-go purple">Tra cứu ngay →</span>
+                <span class="ut-eco-go purple"><span>Tra cứu ngay</span><span class="ut-eco-arrow">→</span></span>
             </a>
 
-            <a href="https://thuetaikhoan.com.vn/ord-services" target="_blank" rel="noopener" class="ut-eco-card">
+            <a href="https://thuetaikhoan.com.vn/ord-services" target="_blank" rel="noopener" class="ut-eco-card eco-orange">
                 <div>
                     <span class="ut-eco-tag orange">Giá sỉ đại lý</span>
                     <div class="ut-eco-title">Nạp Credits &amp; Mua License</div>
                     <div class="ut-eco-desc">Kích hoạt bản quyền 3–12 tháng &amp; nạp server credits tự động 24/7</div>
                 </div>
-                <span class="ut-eco-go orange">Xem bảng giá →</span>
+                <span class="ut-eco-go orange"><span>Xem bảng giá</span><span class="ut-eco-arrow">→</span></span>
             </a>
         </div>
-    </section>
+        </section>
+    </div>
+</div>
 
-    {{-- 2. FULL 27-SERVICE RICH VISUAL STOREFRONT GRID (100% SSR HTML) --}}
-    <section class="ut-services-section" id="dich-vu">
+<div class="ut-services-band">
+    <div class="ut-container">
+        {{-- 2. FULL 27-SERVICE RICH VISUAL STOREFRONT GRID (100% SSR HTML) --}}
+        <section class="ut-services-section" id="dich-vu">
         <div class="ut-sec-bar">
             <div class="ut-sec-bar-left">
                 <span class="ut-sec-accent"></span>
@@ -411,10 +415,14 @@
         <div class="ut-empty-filter" id="serviceEmptyFilter">
             Không tìm thấy công cụ khớp từ khóa trong danh sách nhanh — bạn có thể nhấn Enter trên ô tìm kiếm để tra cứu toàn bộ dịch vụ server.
         </div>
-    </section>
+        </section>
+    </div>
+</div>
 
-    {{-- 3. LIVE UNLOCKTOOL ACCOUNTS TABLE --}}
-    <section id="bang-tai-khoan">
+<div class="ut-accounts-band">
+    <div class="ut-container">
+        {{-- 3. LIVE UNLOCKTOOL ACCOUNTS TABLE --}}
+        <section id="bang-tai-khoan">
         <div class="ut-accounts-card" id="account-table">
             <div class="ut-accounts-header">
                 <div class="ut-accounts-title-group">
@@ -508,10 +516,12 @@
                 <button type="button" class="page-btn page-next" id="pageNext" title="Trang sau">›</button>
             </div>
         </div>
-    </section>
+        </section>
+    </div>
 </div>
 
 {{-- ===== GUIDE + PAYMENT ===== --}}
+<div class="ut-band-white">
 <section class="seo-section" id="huong-dan">
     <div class="guide-payment-wrapper">
         <div class="guide-col">
@@ -542,8 +552,10 @@
         </div>
     </div>
 </section>
+</div>
 
 {{-- ===== WHY CHOOSE US ===== --}}
+<div class="ut-band-tinted">
 <section class="seo-section" id="tai-sao-chon">
     <h2 class="seo-section-title">Tại Sao Chọn UnlockTool.us?</h2>
     <p class="seo-section-subtitle">6 lý do hàng nghìn thợ sửa điện thoại trên toàn quốc tin dùng hệ thống của chúng tôi</p>
@@ -556,22 +568,26 @@
         <div class="why-card"><div class="why-icon update"><i class="fas fa-layer-group"></i></div><div class="why-title">Hệ Sinh Thái 27+ Công Cụ GSM</div><div class="why-desc">Kết nối đầy đủ Samsung Tool, DFT Pro, Griffin, Chimera, Borneo, JCID và dịch vụ mở khóa iCloud.</div></div>
     </div>
 </section>
+</div>
 
 {{-- ===== TESTIMONIALS ===== --}}
+<div class="ut-band-white">
 <section class="seo-section" id="danh-gia">
     <h2 class="seo-section-title">Khách Hàng Nói Gì Về UnlockTool.us?</h2>
     <p class="seo-section-subtitle">Phản hồi thực tế từ anh em thợ kỹ thuật và cửa hàng điện thoại đã sử dụng dịch vụ</p>
     <div class="testimonials-grid">
         <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Thanh toán xong là nhận tài khoản liền. Xóa FRP Samsung A54, A34 thành công. Giá 8K/6h quá tiết kiệm cho anh em thợ."</div><div class="testimonial-author"><div class="testimonial-avatar">MT</div><div><div class="testimonial-name">Minh Tuấn</div><div class="testimonial-role">Kỹ thuật viên phần mềm</div></div></div></div>
-        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Hệ thống tự động 24/7 cực tiện. Nhận máy gấp lúc khuya, quét QR xong chưa tới 15 giây là có User/Pass đăng nhập làm luôn."</div><div class="testimonial-author"><div class="testimonial-avatar">TH</div><div><div class="testimonial-name">Thanh Hải</div><div class="testimonial-role">Cửa hàng điện thoại (TP.HCM)</div></div></div></div>
-        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Đã thử nhiều bên, chốt ở đây vì tài khoản sạch ít bị dính PC cũ, giao diện rõ ràng và cần thuê thêm Borneo hay DFT cũng có sẵn."</div><div class="testimonial-author"><div class="testimonial-avatar">TL</div><div><div class="testimonial-name">Thành Long</div><div class="testimonial-role">Cửa hàng điện thoại (Hà Nội)</div></div></div></div>
-        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Là thợ sửa điện thoại, mình dùng web từ ngày đầu. Thuê đều hàng tuần ổn định, tra lại mã đơn cũ rất nhanh."</div><div class="testimonial-author"><div class="testimonial-avatar">NT</div><div><div class="testimonial-name">Ngọc Trâm</div><div class="testimonial-role">Kỹ thuật viên (Đà Nẵng)</div></div></div></div>
-        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Nhờ thuê theo gói 6 giờ mà cửa hàng nhận thêm được mảng xóa FRP, MiCloud cho khách lẻ mà không lo chôn vốn mua license năm."</div><div class="testimonial-author"><div class="testimonial-avatar">CM</div><div><div class="testimonial-name">Công Minh</div><div class="testimonial-role">Chủ cửa hàng (Cần Thơ)</div></div></div></div>
-        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Ở tỉnh ít gặp kèo phần mềm nặng, mỗi lần có khách mới lên thuê 8K làm xong thu 150K rất hợp lý và hiệu quả."</div><div class="testimonial-author"><div class="testimonial-avatar">HM</div><div><div class="testimonial-name">Hoàng Mobile</div><div class="testimonial-role">Cửa hàng điện thoại (Nghệ An)</div></div></div></div>
+        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Hệ thống tự động 24/7 cực tiện. Nhận máy gấp lúc khuya, quét QR xong chưa tới 15 giây là có User/Pass đăng nhập làm luôn."</div><div class="testimonial-author"><div class="testimonial-avatar av-orange">TH</div><div><div class="testimonial-name">Thanh Hải</div><div class="testimonial-role">Cửa hàng điện thoại (TP.HCM)</div></div></div></div>
+        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Đã thử nhiều bên, chốt ở đây vì tài khoản sạch ít bị dính PC cũ, giao diện rõ ràng và cần thuê thêm Borneo hay DFT cũng có sẵn."</div><div class="testimonial-author"><div class="testimonial-avatar av-emerald">TL</div><div><div class="testimonial-name">Thành Long</div><div class="testimonial-role">Cửa hàng điện thoại (Hà Nội)</div></div></div></div>
+        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Là thợ sửa điện thoại, mình dùng web từ ngày đầu. Thuê đều hàng tuần ổn định, tra lại mã đơn cũ rất nhanh."</div><div class="testimonial-author"><div class="testimonial-avatar av-rose">NT</div><div><div class="testimonial-name">Ngọc Trâm</div><div class="testimonial-role">Kỹ thuật viên (Đà Nẵng)</div></div></div></div>
+        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Nhờ thuê theo gói 6 giờ mà cửa hàng nhận thêm được mảng xóa FRP, MiCloud cho khách lẻ mà không lo chôn vốn mua license năm."</div><div class="testimonial-author"><div class="testimonial-avatar av-purple">CM</div><div><div class="testimonial-name">Công Minh</div><div class="testimonial-role">Chủ cửa hàng (Cần Thơ)</div></div></div></div>
+        <div class="testimonial-card"><div class="testimonial-stars">★★★★★</div><div class="testimonial-text">"Ở tỉnh ít gặp kèo phần mềm nặng, mỗi lần có khách mới lên thuê 8K làm xong thu 150K rất hợp lý và hiệu quả."</div><div class="testimonial-author"><div class="testimonial-avatar av-teal">HM</div><div><div class="testimonial-name">Hoàng Mobile</div><div class="testimonial-role">Cửa hàng điện thoại (Nghệ An)</div></div></div></div>
     </div>
 </section>
+</div>
 
 {{-- ===== PRICE COMPARISON ===== --}}
+<div class="ut-band-tinted">
 <section class="seo-section" id="so-sanh-gia">
     <h2 class="seo-section-title">Thuê UnlockTool Tiết Kiệm Hơn Mua</h2>
     <p class="seo-section-subtitle">So sánh chi phí thực tế giữa thuê tài khoản theo ca và mua license cả năm</p>
@@ -619,8 +635,10 @@
         </table>
     </div>
 </section>
+</div>
 
 {{-- ===== FAQ ===== --}}
+<div class="ut-band-white">
 <section class="seo-section" id="faq">
     <h2 class="seo-section-title">Câu Hỏi Thường Gặp</h2>
     <p class="seo-section-subtitle">Giải đáp nhanh các thắc mắc phổ biến khi thuê tài khoản UnlockTool</p>
@@ -636,8 +654,10 @@
         <div class="faq-item"><div class="faq-question" onclick="this.parentElement.classList.toggle('active')"><span>Quên thông tin tài khoản vừa thuê thì làm sao?</span><i class="fas fa-chevron-down"></i></div><div class="faq-answer">Bạn chỉ cần nhập mã đơn hàng (VD: DH...) hoặc nội dung chuyển khoản vào ô "Tìm đơn" trên thanh Header để mở lại trang thông tin tài khoản ngay lập tức.</div></div>
     </div>
 </section>
+</div>
 
 {{-- ===== GIỚI THIỆU UNLOCKTOOL (SEO CONTENT) ===== --}}
+<div class="ut-band-tinted">
 <section class="seo-section" id="gioi-thieu">
     <h2 class="seo-section-title">UnlockTool Là Gì? Tại Sao Nên Thuê Thay Vì Mua?</h2>
     <p class="seo-section-subtitle">Tìm hiểu tổng quan về phần mềm UnlockTool và lợi ích kinh tế khi thuê tự động tại UnlockTool.us</p>
@@ -664,8 +684,10 @@
         </div>
     </div>
 </section>
+</div>
 
 {{-- ===== TOPIC CLUSTER: CẨM NANG & HƯỚNG DẪN UNLOCKTOOL ===== --}}
+<div class="ut-band-white">
 <section class="seo-section" id="cam-nang-unlocktool">
     <h2 class="seo-section-title">Cẩm Nang &amp; Hướng Dẫn Sử Dụng UnlockTool Toàn Diện</h2>
     <p class="seo-section-subtitle">Tài liệu kỹ thuật thực chiến do đội ngũ kỹ thuật viên GSM biên soạn — chuẩn bị sẵn sàng trước khi thuê</p>
@@ -708,6 +730,7 @@
         <a href="{{ route('pages.about') }}" class="ut-support-btn" style="height:40px;padding:0 18px;text-decoration:none;">Đội ngũ kỹ thuật &amp; Chính sách bảo hành</a>
     </div>
 </section>
+</div>
 
 {{-- ===== MODALS ===== --}}
 

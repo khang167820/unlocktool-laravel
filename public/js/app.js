@@ -110,6 +110,23 @@ document.addEventListener('click', function (e) {
             applyStoreFilter();
         });
     }
+    var headerForm = document.getElementById('storeSearchForm');
+    if (headerForm && headerInput) {
+        headerForm.addEventListener('submit', function (e) {
+            var q = headerInput.value.trim();
+            if (!q) {
+                e.preventDefault();
+                headerInput.focus();
+                return;
+            }
+            var visibleCount = cards.filter(function (c) { return c.style.display !== 'none'; }).length;
+            if (visibleCount > 0) {
+                e.preventDefault();
+                var sec = document.getElementById('dich-vu');
+                if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    }
 })();
 
 // ===== Hero 1-Click Quick Rent Package Selector =====

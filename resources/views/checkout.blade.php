@@ -23,8 +23,9 @@
 .co-card {
     background: var(--surface);
     border-radius: var(--radius-xl);
-    border: 1px solid var(--gray-200);
-    box-shadow: var(--shadow-sm);
+    border: 1px solid #CBD5E1;
+    border-top: 3px solid var(--primary);
+    box-shadow: 0 12px 28px -10px rgba(30, 58, 138, 0.14);
     overflow: hidden;
 }
 
@@ -35,7 +36,7 @@
     gap: 12px;
     padding: 18px 22px;
     border-bottom: 1px solid var(--gray-200);
-    background: var(--white);
+    background: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 55%, #FFF7ED 100%);
 }
 
 .co-card-head-left {
@@ -45,17 +46,17 @@
 }
 
 .co-card-icon {
-    width: 40px;
-    height: 40px;
+    width: 42px;
+    height: 42px;
     border-radius: 11px;
-    background: var(--primary-50);
-    border: 1px solid var(--primary-100);
-    color: var(--primary);
+    background: linear-gradient(135deg, #1E40AF, #2563EB);
+    color: var(--white);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 16px;
     flex-shrink: 0;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
 }
 
 .co-card-title {

@@ -118,7 +118,16 @@
 
 @section('content')
 <style>
-.blog-post-hero { background: var(--surface); border-bottom: 1px solid var(--gray-200); padding: 34px 0 28px; color: var(--gray-900); }
+.blog-post-hero {
+    background:
+        radial-gradient(circle at 10% 18%, rgba(37, 99, 235, 0.13) 0%, transparent 44%),
+        radial-gradient(circle at 88% 20%, rgba(249, 115, 22, 0.11) 0%, transparent 42%),
+        radial-gradient(circle at 75% 85%, rgba(124, 58, 237, 0.08) 0%, transparent 45%),
+        linear-gradient(180deg, #EAF2FF 0%, #FFFFFF 65%, #F8FAFC 100%);
+    border-bottom: 1px solid rgba(203, 213, 225, 0.85);
+    padding: 34px 0 28px;
+    color: var(--gray-900);
+}
 .blog-post-hero .container { max-width: 1220px; }
 .blog-breadcrumb { display: flex; gap: 8px; font-size: 13px; margin-bottom: 14px; color: var(--gray-500); flex-wrap: wrap; }
 .blog-breadcrumb a { color: var(--primary); font-weight: 600; text-decoration: none; }

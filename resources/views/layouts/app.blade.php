@@ -34,7 +34,7 @@
     <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
 
     {{-- Unified Design System Stylesheet --}}
-    <link rel="stylesheet" href="{{ asset('css/style.min.css') }}?v=8.0">
+    <link rel="stylesheet" href="{{ asset('css/style.min.css') }}?v=8.1">
 
     @yield('schema')
     @yield('head')
@@ -44,9 +44,34 @@
     $isHomePage = request()->routeIs('home');
 @endphp
 
+{{-- ===== TOP DARK UTILITY BAR (dienthoailaptop.vn style) ===== --}}
+<div class="ut-topbar">
+    <div class="ut-container ut-topbar-row">
+        <div class="ut-topbar-left">
+            <span class="ut-topbar-live">
+                <span class="ut-topbar-dot"></span>
+                <span>Hệ thống tự động 24/7 — Nhận User/Pass sau 10 giây</span>
+            </span>
+            <span class="ut-topbar-sep">|</span>
+            <span class="ut-topbar-note">Kho 27+ Tool GSM, FRP, Credits &amp; Sơ đồ mạch bản quyền</span>
+        </div>
+        <div class="ut-topbar-right">
+            <a href="{{ url('/blog/tai-unlocktool') }}" class="ut-topbar-link">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                <span>Tải UnlockTool &amp; Driver</span>
+            </a>
+            <span class="ut-topbar-sep">|</span>
+            <a href="tel:0777333763" class="ut-topbar-hotline">
+                <span>Kỹ thuật:</span>
+                <strong class="mono-num">0777.333.763</strong>
+            </a>
+        </div>
+    </div>
+</div>
+
 {{-- ===== UNIFIED 2-TIER SUPER STOREFRONT HEADER ===== --}}
 <header class="ut-header" id="mainHeader">
-    {{-- Tier 1: Brand + Live Search + Order Lookup + Support --}}
+    {{-- Tier 1: Vibrant Royal Sapphire Brand Header + Live Search + Order Lookup + Support --}}
     <div class="ut-header-tier1">
         <div class="ut-container ut-header-row">
             <a href="{{ route('home') }}" class="ut-brand">
@@ -64,6 +89,7 @@
                 <svg class="ut-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
                 <input type="search" name="q" id="storeSearchInput" class="ut-header-search-input" placeholder="{{ $isHomePage ? 'Tìm nhanh 27+ dịch vụ: UnlockTool, Samsung, FRP, MDM, Borneo...' : 'Tìm kiếm công cụ GSM, FRP Bypass, Credits, Sơ đồ mạch...' }}" autocomplete="off">
                 <button type="button" id="storeSearchClear" class="ut-search-clear" aria-label="Xóa tìm kiếm" style="display:none;">&times;</button>
+                <button type="submit" class="ut-search-submit">Tìm</button>
             </form>
 
             {{-- Right Utility Actions (Desktop) --}}
@@ -131,19 +157,19 @@
         <div class="ut-container ut-tier2-row">
             @if($isHomePage)
                 <div class="ut-cat-pills" id="storeCategoryPills" role="tablist" aria-label="Nhóm dịch vụ">
-                    <button type="button" class="ut-cat-pill active" data-filter="all">Tất cả dịch vụ (27)</button>
-                    <button type="button" class="ut-cat-pill" data-filter="multi">Tool Đa Năng (6)</button>
-                    <button type="button" class="ut-cat-pill" data-filter="samsung">Samsung • KG • MDM (6)</button>
-                    <button type="button" class="ut-cat-pill" data-filter="frp">FRP • Xiaomi • MTK (10)</button>
-                    <button type="button" class="ut-cat-pill" data-filter="schematic">Sơ Đồ Mainboard (5)</button>
+                    <button type="button" class="ut-cat-pill cat-all active" data-filter="all"><span class="ut-cat-dot blue"></span>Tất cả dịch vụ (27)</button>
+                    <button type="button" class="ut-cat-pill cat-multi" data-filter="multi"><span class="ut-cat-dot orange"></span>Tool Đa Năng (6)</button>
+                    <button type="button" class="ut-cat-pill cat-samsung" data-filter="samsung"><span class="ut-cat-dot sky"></span>Samsung • KG • MDM (6)</button>
+                    <button type="button" class="ut-cat-pill cat-frp" data-filter="frp"><span class="ut-cat-dot emerald"></span>FRP • Xiaomi • MTK (10)</button>
+                    <button type="button" class="ut-cat-pill cat-schematic" data-filter="schematic"><span class="ut-cat-dot violet"></span>Sơ Đồ Mainboard (5)</button>
                 </div>
             @else
                 <div class="ut-cat-pills">
-                    <a href="{{ route('home') }}" class="ut-cat-pill {{ request()->routeIs('home') ? 'active' : '' }}">Trang chủ Store</a>
-                    <a href="{{ url('/#dich-vu') }}" class="ut-cat-pill">Kho 27+ Tool GSM</a>
-                    <a href="{{ url('/#bang-tai-khoan') }}" class="ut-cat-pill">Bảng Thuê UnlockTool</a>
-                    <a href="{{ route('blog.index') }}" class="ut-cat-pill {{ request()->routeIs('blog.*') ? 'active' : '' }}">Blog Kỹ Thuật</a>
-                    <a href="{{ route('pages.about') }}" class="ut-cat-pill {{ request()->routeIs('pages.*') ? 'active' : '' }}">Giới thiệu</a>
+                    <a href="{{ route('home') }}" class="ut-cat-pill cat-all {{ request()->routeIs('home') ? 'active' : '' }}"><span class="ut-cat-dot blue"></span>Trang chủ Store</a>
+                    <a href="{{ url('/#dich-vu') }}" class="ut-cat-pill cat-multi"><span class="ut-cat-dot orange"></span>Kho 27+ Tool GSM</a>
+                    <a href="{{ url('/#bang-tai-khoan') }}" class="ut-cat-pill cat-frp"><span class="ut-cat-dot emerald"></span>Bảng Thuê UnlockTool</a>
+                    <a href="{{ route('blog.index') }}" class="ut-cat-pill cat-samsung {{ request()->routeIs('blog.*') ? 'active' : '' }}"><span class="ut-cat-dot sky"></span>Blog Kỹ Thuật</a>
+                    <a href="{{ route('pages.about') }}" class="ut-cat-pill cat-schematic {{ request()->routeIs('pages.*') ? 'active' : '' }}"><span class="ut-cat-dot violet"></span>Giới thiệu</a>
                 </div>
             @endif
 
@@ -151,8 +177,8 @@
                 <a href="https://thuetaikhoan.com.vn/off-icloud" target="_blank" rel="noopener" class="ut-eco-link blue">Mở khóa iCloud</a>
                 <a href="https://thuetaikhoan.com.vn/ho-tro-mo-khoa" target="_blank" rel="noopener" class="ut-eco-link green">Mở khóa từ xa</a>
                 <a href="https://thuetaikhoan.com.vn/check-imei" target="_blank" rel="noopener" class="ut-eco-link purple">Check IMEI</a>
-                <a href="{{ url('/blog/tai-unlocktool') }}" class="ut-eco-link slate">Tải Tool &amp; Driver</a>
-                <a href="{{ route('blog.index') }}" class="ut-eco-link slate">Hướng dẫn</a>
+                <a href="{{ url('/blog/tai-unlocktool') }}" class="ut-eco-link amber">Tải Tool &amp; Driver</a>
+                <a href="{{ route('blog.index') }}" class="ut-eco-link rose">Hướng dẫn</a>
             </div>
         </div>
     </div>
@@ -224,18 +250,30 @@
     @yield('content')
 </main>
 
-{{-- ===== UNIFIED FOOTER ===== --}}
+{{-- ===== UNIFIED DARK FOOTER (dienthoailaptop.vn #0b0f19 style) ===== --}}
 <footer class="site-footer">
     <div class="footer-container">
         <div class="footer-col">
             <div class="ut-footer-brand">
-                <img src="{{ asset('images/logo-opt.webp') }}" onerror="this.onerror=null;this.src='{{ asset('images/logo-opt.jpg') }}';" alt="UnlockTool.us" width="34" height="34" loading="lazy">
-                <span>UNLOCKTOOL<span>.US</span></span>
+                <div class="ut-footer-logo-box">
+                    <img src="{{ asset('images/logo-opt.webp') }}" onerror="this.onerror=null;this.src='{{ asset('images/logo-opt.jpg') }}';" alt="UnlockTool.us" width="34" height="34" loading="lazy">
+                </div>
+                <div>
+                    <span class="ut-footer-brand-name">UNLOCKTOOL<span>.US</span></span>
+                    <span class="ut-footer-brand-tag">Cho thuê Tool GSM &amp; Sơ đồ mạch 24/7</span>
+                </div>
             </div>
-            <p>Hệ thống cho thuê tài khoản UnlockTool, công cụ mở khóa GSM &amp; ghép sơ đồ mạch tự động 24/7. Thanh toán VietQR kích hoạt sau 10–30 giây.</p>
-            <div class="ut-footer-hotline">
-                <span>Hotline / Zalo hỗ trợ:</span>
-                <a href="tel:0777333763" class="mono-num">0777 333 763</a>
+            <p>Hệ thống cho thuê tài khoản UnlockTool, công cụ mở khóa GSM &amp; ghép sơ đồ mạch tự động 24/7. Trực thuộc hệ sinh thái <a href="https://thuetaikhoan.com.vn" target="_blank" rel="noopener" class="ut-footer-inline-link amber">Thuetaikhoan.com.vn</a> &amp; <a href="https://dienthoailaptop.vn" target="_blank" rel="noopener" class="ut-footer-inline-link sky">Dienthoailaptop.vn</a>.</p>
+            <div class="ut-footer-live-box">
+                <div class="ut-footer-live-status">
+                    <span class="ut-topbar-dot"></span>
+                    <span>Đang hoạt động 24/7 • Kích hoạt VietQR sau 10–30 giây</span>
+                </div>
+                <div class="ut-footer-hotline-row">
+                    <span>CSKH &amp; Cấp tài khoản: <a href="tel:0777333763" class="mono-num">0777.333.763</a></span>
+                    <span>•</span>
+                    <span>Kỹ thuật: <a href="tel:0799161640" class="mono-num emerald">0799.161.640</a></span>
+                </div>
             </div>
         </div>
         <div class="footer-col">
@@ -284,7 +322,7 @@
 
 <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{{ asset('js/app.js') }}?v=8.0"></script>
+<script src="{{ asset('js/app.js') }}?v=8.1"></script>
 <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 @yield('scripts')

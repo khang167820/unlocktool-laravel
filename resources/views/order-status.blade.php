@@ -12,9 +12,10 @@
 
 .os-card {
     background: var(--surface);
-    border: 1px solid var(--gray-200);
+    border: 1px solid #CBD5E1;
+    border-top: 3px solid var(--primary);
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-sm);
+    box-shadow: 0 12px 28px -10px rgba(30, 58, 138, 0.14);
     overflow: hidden;
 }
 
@@ -26,6 +27,7 @@
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
+    background: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 55%, #FFF7ED 100%);
 }
 
 .os-order-code {
