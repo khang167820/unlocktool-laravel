@@ -22,10 +22,9 @@
 
 .co-card {
     background: var(--surface);
-    border-radius: var(--radius-xl);
-    border: 1px solid #CBD5E1;
-    border-top: 3px solid var(--primary);
-    box-shadow: 0 12px 28px -10px rgba(30, 58, 138, 0.14);
+    border-radius: 24px;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08);
     overflow: hidden;
 }
 
@@ -34,9 +33,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 18px 22px;
-    border-bottom: 1px solid var(--gray-200);
-    background: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 55%, #FFF7ED 100%);
+    padding: 20px 24px;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+    background: var(--white);
 }
 
 .co-card-head-left {

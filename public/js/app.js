@@ -21,16 +21,33 @@
     }
 })();
 
-// ===== Contact Dropdown =====
+// ===== Contact & Order Lookup Popovers =====
 document.getElementById('contactDropdownBtn')?.addEventListener('click', function (e) {
     e.stopPropagation();
+    document.getElementById('orderLookupPopover')?.classList.remove('show');
     document.getElementById('contactDropdown')?.classList.toggle('show');
+});
+document.getElementById('orderLookupToggleBtn')?.addEventListener('click', function (e) {
+    e.stopPropagation();
+    document.getElementById('contactDropdown')?.classList.remove('show');
+    var pop = document.getElementById('orderLookupPopover');
+    if (pop) {
+        pop.classList.toggle('show');
+        if (pop.classList.contains('show')) {
+            setTimeout(function () { document.getElementById('headerTransferContent')?.focus(); }, 40);
+        }
+    }
 });
 document.addEventListener('click', function (e) {
     var dd = document.getElementById('contactDropdown');
     var btn = document.getElementById('contactDropdownBtn');
     if (dd && btn && !dd.contains(e.target) && !btn.contains(e.target)) {
         dd.classList.remove('show');
+    }
+    var pop = document.getElementById('orderLookupPopover');
+    var popBtn = document.getElementById('orderLookupToggleBtn');
+    if (pop && popBtn && !pop.contains(e.target) && !popBtn.contains(e.target)) {
+        pop.classList.remove('show');
     }
 });
 
@@ -117,6 +134,11 @@ document.addEventListener('click', function (e) {
             if (!q) {
                 e.preventDefault();
                 headerInput.focus();
+                return;
+            }
+            if (/^(?:DH|RENT)\d{4,}$/i.test(q)) {
+                e.preventDefault();
+                window.location.href = '/order-status?orderCode=' + encodeURIComponent(q.toUpperCase());
                 return;
             }
             var visibleCount = cards.filter(function (c) { return c.style.display !== 'none'; }).length;
